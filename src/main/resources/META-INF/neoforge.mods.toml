@@ -1,0 +1,46 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/DilutedReality/Auto-Settings-Adjuster/issues"
+
+[[mods]]
+modId = "auto_settings_adjuster"
+version = "1.0.0"
+displayName = "Auto Settings Adjuster"
+authors = "Gears & Grimoires"
+displayURL = "https://github.com/DilutedReality/Auto-Settings-Adjuster"
+displayTest = "IGNORE_ALL_VERSION"
+description = '''
+Reads your PC, tunes every video setting to match, then checks your frame rate in-game and adjusts one setting at a time. Works on its own; also tunes the costly settings of many popular mods when they are installed (none of them is needed). Client only.
+- Auto: graphics card, video memory, screen, CPU and memory decide each setting. In-game it lowers one setting at a time if you drop under 90 FPS or stutter, and in the first 30 seconds raises one if you are far above (works with VSync and FPS caps). Changes wait until you are in a menu or standing still.
+- Never so low that the world looks broken (no missing entities or spell particles, no far terrain clipping into near chunks).
+- Presets in Pause > Presets: Viking (integrated graphics), Low, Medium, High, Ultra.
+- Change a setting yourself and Auto leaves it alone: it gets a gold border in Video Settings, and Pause > Presets lets you give it back.
+- With Iris: Auto starts on the lightest installed shader pack and moves to a heavier one only if your PC has room.
+'''
+
+[[mixins]]
+config = "auto_settings_adjuster.mixins.json"
+
+[[dependencies.auto_settings_adjuster]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.auto_settings_adjuster]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "CLIENT"
+
+# the Gears & Grimoires modpack's own copy of this mod, before it became public: never both
+[[dependencies.auto_settings_adjuster]]
+modId = "gg_autographics"
+type = "incompatible"
+reason = "Auto Settings Adjuster replaces Gears & Grimoires: Auto Graphics. Remove gg-autographics from the mods folder."
+versionRange = "*"
+ordering = "NONE"
+side = "CLIENT"

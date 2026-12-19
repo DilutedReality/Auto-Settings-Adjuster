@@ -1,0 +1,2 @@
+# Image titles for the CurseForge Images tab (file | title | description)
+1-presets.jpg | The preset screen | Pause > Presets: what the current preset sets, which installed mods it tunes, and what Auto found on this PC.

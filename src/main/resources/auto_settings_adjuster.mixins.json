@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gg.autosettings.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "gg.autosettings.mixin.MixinPlugin",
+  "client": [
+    "SodiumLockBorderMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
