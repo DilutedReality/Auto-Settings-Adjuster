@@ -237,6 +237,23 @@ public class SupportTest {
     check(val(dir, "aeronauticswinds-client.toml", "particles.stormEffectAmount").equals("0.25"), "multiplier 1.0 on Low = 0.25, got " + val(dir, "aeronauticswinds-client.toml", "particles.stormEffectAmount"));
     check(val(dir, "createbigcannons-client.toml", "client.fluidBlobParticleCount").equals("1"), "a count of 1 stays 1 on Low, got " + val(dir, "createbigcannons-client.toml", "client.fluidBlobParticleCount"));
 
+    // a frame rate held at a round number by something outside the game is not lowered against
+    check(FpsTuner.heldByOutsideLimit(59.6, 58.8) == 60, "steady 60: an outside limit");
+    check(FpsTuner.heldByOutsideLimit(29.9, 29.4) == 30, "steady 30 (battery saver): an outside limit");
+    check(FpsTuner.heldByOutsideLimit(58.0, 41.0) == 0, "uneven around 60: a struggling PC, not a limit");
+    check(FpsTuner.heldByOutsideLimit(66.0, 63.0) == 0, "steady 66: no common limit, so Auto may lower");
+    check(FpsTuner.heldByOutsideLimit(46.0, 45.0) == 0, "46 is between the 45 and 48 limits: not held by either");
+
+    // a config saved with a byte-order mark: its first section is still found, and no temp file is left behind
+    fresh(dir, Set.of("aeronauticswinds", "sound_physics_remastered"));
+    write(dir.resolve("aeronauticswinds-client.toml"), "﻿[particles]\nstormEffectAmount = 1.0\n");
+    write(dir.resolve("sound_physics_remastered/soundphysics.properties"), "﻿enabled=true\nmax_sound_processing_distance=512.0\n");
+    apply(dir, low);
+    check(val(dir, "aeronauticswinds-client.toml", "particles.stormEffectAmount").equals("0.25"), "BOM toml: first section found, got " + val(dir, "aeronauticswinds-client.toml", "particles.stormEffectAmount"));
+    check(java.nio.file.Files.readString(dir.resolve("aeronauticswinds-client.toml")).startsWith("﻿[particles]"), "BOM toml: the mark and the section line are kept");
+    check(val(dir, "sound_physics_remastered/soundphysics.properties", "max_sound_processing_distance").equals("256.0"), "BOM properties: key found, got " + val(dir, "sound_physics_remastered/soundphysics.properties", "max_sound_processing_distance"));
+    try (var w = java.nio.file.Files.walk(dir)) { check(w.noneMatch(f -> f.toString().endsWith(".asa-tmp")), "no temp files left after writing"); }
+
     // a value that looks like Auto's own lower level (8192 = half of 16384) is not taken as the pack's own
     fresh(dir, mods);
     write(dir.resolve("particle_core_config.toml"), "maxParticlesPerSheet = 8192\n");

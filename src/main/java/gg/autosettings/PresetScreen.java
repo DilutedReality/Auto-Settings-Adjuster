@@ -54,6 +54,7 @@ public class PresetScreen extends Screen {
     PerformancePresets.Preset[] ps = PerformancePresets.Preset.values();
     int bw = (panelW - 20 - ps.length * 6) / (ps.length + 1); // Auto plus one button per preset in one row
     addRenderableWidget(Button.builder(Component.literal("✨ Auto"), b -> {
+          try {
           detection = PerformancePresets.detect();
           List<String> problems = PerformancePresets.applySmart(detection, true);
           FpsTuner.restart();
@@ -65,6 +66,7 @@ public class PresetScreen extends Screen {
               + " (gold border in Video Settings) and keeps tuning the rest."
               + " Shaders are yours: toggle them any time (K). While they are on, Auto starts on the lightest shader pack and moves up only if your PC has room."
               + " Pick a pack yourself in the shader menu and Auto never switches it or turns shaders off, until you unlock it here.");
+          } catch (Throwable t) { failed(t); }
         })
         .bounds(panelX + 10, panelY + 34, bw, 20)
         .tooltip(Tooltip.create(Component.literal("Read this PC's graphics card, video memory, screen, CPU and RAM and tune each setting to match")))
@@ -72,11 +74,13 @@ public class PresetScreen extends Screen {
     for (int i = 0; i < ps.length; i++) {
       PerformancePresets.Preset p = ps[i];
       addRenderableWidget(Button.builder(Component.literal(p.label), b -> {
+            try {
             List<String> problems = PerformancePresets.applyPreset(p);
             shownTitle = p.label + " - " + p.description;
             shownLines = p.summary();
             report(problems, p.label + " applied (automatic FPS check off)."
                 + (p == PerformancePresets.Preset.VIKING ? " On integrated graphics a smaller fullscreen resolution (Video Settings) gains the most on top of this." : ""));
+            } catch (Throwable t) { failed(t); }
           })
           .bounds(panelX + 10 + (i + 1) * (bw + 6), panelY + 34, bw, 20)
           .tooltip(Tooltip.create(Component.literal(p.description)))
@@ -148,6 +152,13 @@ public class PresetScreen extends Screen {
     for (int i = 0; i < out.size(); i++)
       if (out.get(i).startsWith("Shaders off")) out.set(i, "Shaders ON" + shown + out.get(i).substring("Shaders off".length()));
     return out;
+  }
+
+  /** Something went wrong applying: say so here instead of closing the game. */
+  private void failed(Throwable t) {
+    FpsTuner.LOG.error("Applying graphics settings failed", t);
+    status = "Could not apply everything: " + t;
+    statusColor = 0xFFFF7A59;
   }
 
   private void report(List<String> problems, String okText) {

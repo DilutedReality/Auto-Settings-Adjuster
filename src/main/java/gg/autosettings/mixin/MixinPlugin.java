@@ -7,22 +7,32 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import java.util.List;
 import java.util.Set;
 
-/** Applies the Sodium border patch only when Sodium is installed, so a game without Sodium logs no missing-target warning. */
+/**
+ * Applies each border patch only when the mod it draws on is installed (Sodium, Reese's Sodium Options), so a game
+ * without them logs no missing-target warning.
+ */
 public final class MixinPlugin implements IMixinConfigPlugin {
-  private boolean sodium;
+  private boolean sodium, rso;
 
   @Override
   public void onLoad(String mixinPackage) {
+    sodium = installed("sodium");
+    rso = sodium && installed("reeses_sodium_options");
+  }
+
+  private static boolean installed(String modId) {
     try {
-      sodium = net.neoforged.fml.loading.FMLLoader.getLoadingModList().getModFileById("sodium") != null;
+      return net.neoforged.fml.loading.FMLLoader.getLoadingModList().getModFileById(modId) != null;
     } catch (Throwable t) {
-      sodium = false;
+      return false;
     }
   }
 
   @Override
   public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-    return !mixinClassName.endsWith("SodiumLockBorderMixin") || sodium;
+    if (mixinClassName.endsWith("SodiumLockBorderMixin")) return sodium;
+    if (mixinClassName.endsWith("RsoLockBorderMixin")) return rso;
+    return true;
   }
 
   @Override public String getRefMapperConfig() { return null; }

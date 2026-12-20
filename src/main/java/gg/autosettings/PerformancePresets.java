@@ -311,7 +311,7 @@ public final class PerformancePresets {
     out.add("shadersByPlayer=" + shadersByPlayer);
     out.add("locked=" + String.join(",", locked));
     for (Map.Entry<String, String> e : s.toMap().entrySet()) out.add(e.getKey() + "=" + e.getValue());
-    try { Files.write(stateFile(), out, StandardCharsets.UTF_8); } catch (Exception ignored) {}
+    try { ConfigEdit.writeAtomic(stateFile(), String.join(System.lineSeparator(), out) + System.lineSeparator()); } catch (Exception ignored) {}
   }
 
   public static List<String> applyPreset(Preset p) {

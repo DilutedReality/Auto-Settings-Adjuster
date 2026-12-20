@@ -44,11 +44,33 @@ final class ConfigEdit {
         case PROPERTIES -> editProperties(before, changes, file, problems);
       };
       if (after.equals(before)) return false;
-      Files.writeString(file, after, StandardCharsets.UTF_8);
+      writeAtomic(file, after);
       return true;
     } catch (Exception e) {
       problems.add(file.getFileName() + ": " + e.getMessage());
       return false;
+    }
+  }
+
+  /**
+   * Writes a file so that nobody ever reads half of it: the new text goes to a file next to it, which then takes
+   * the old one's place in one step. Mods read their configs while the game starts, at the same time as Auto may
+   * write them, and a game closed mid-write must not leave a broken config behind. Where the system refuses the
+   * one-step swap, the file is written directly.
+   */
+  static void writeAtomic(Path file, String text) throws java.io.IOException {
+    Path tmp = file.resolveSibling(file.getFileName() + ".asa-tmp");
+    try {
+      Files.writeString(tmp, text, StandardCharsets.UTF_8);
+      try {
+        Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+      } catch (java.io.IOException notAtomic) {
+        Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+      }
+    } catch (java.io.IOException e) {
+      Files.writeString(file, text, StandardCharsets.UTF_8);
+    } finally {
+      try { Files.deleteIfExists(tmp); } catch (java.io.IOException ignored) {}
     }
   }
 
@@ -288,8 +310,8 @@ final class ConfigEdit {
 
   // ------------------------------------------------------------------ TOML: path -> value spans
 
-  private static final Pattern TABLE = Pattern.compile("^\\s*\\[(\\[)?\\s*([^\\]]+?)\\s*\\]\\]?\\s*(#.*)?$");
-  private static final Pattern TOML_KEY = Pattern.compile("^\\s*(\"[^\"]*\"|'[^']*'|[A-Za-z0-9_\\-]+)\\s*=");
+  private static final Pattern TABLE = Pattern.compile("^[\\s\\uFEFF]*\\[(\\[)?\\s*([^\\]]+?)\\s*\\]\\]?\\s*(#.*)?$");
+  private static final Pattern TOML_KEY = Pattern.compile("^[\\s\\uFEFF]*(\"[^\"]*\"|'[^']*'|[A-Za-z0-9_\\-]+)\\s*=");
 
   static Map<String, List<int[]>> tomlSpans(String text) {
     Map<String, List<int[]>> out = new LinkedHashMap<>();
@@ -356,12 +378,12 @@ final class ConfigEdit {
       int end = eol < 0 ? text.length() : eol;
       String line = text.substring(pos, end);
       if (line.endsWith("\r")) line = line.substring(0, line.length() - 1);
-      String trimmed = line.trim();
+      String trimmed = line.replace("﻿", "").trim(); // (a byte-order mark before the first line)
       if (!trimmed.isEmpty() && !trimmed.startsWith("#") && !trimmed.startsWith("!")) {
         int sep = -1;
         for (int i = 0; i < line.length(); i++) if (line.charAt(i) == '=' || line.charAt(i) == ':') { sep = i; break; }
         if (sep > 0) {
-          String key = line.substring(0, sep).trim();
+          String key = line.substring(0, sep).replace("﻿", "").trim();
           out.computeIfAbsent(key, x -> new ArrayList<>()).add(new int[]{pos + sep + 1, pos + line.length()});
         }
       }

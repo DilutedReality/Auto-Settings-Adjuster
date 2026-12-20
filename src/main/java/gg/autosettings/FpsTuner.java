@@ -32,6 +32,14 @@ import java.util.Arrays;
  */
 @EventBusSubscriber(modid = AutoSettings.MOD_ID, value = Dist.CLIENT)
 public final class FpsTuner {
+  /** An unexpected error stops the tuner for this launch (logged once) instead of the game. */
+  private static volatile boolean failed;
+
+  private static void stop(Throwable t) {
+    failed = true;
+    LOG.error("Auto's frame-rate tuning stopped after an error; the game and the presets are not affected", t);
+  }
+
   /** Goes to logs/latest.log (System.out.printf did not). */
   public static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("auto_settings_adjuster");
   /** The goal players should see. */
@@ -86,6 +94,11 @@ public final class FpsTuner {
 
   @SubscribeEvent
   public static void onFrame(RenderFrameEvent.Post event) {
+    if (failed) return;
+    try { frame(); } catch (Throwable t) { stop(t); }
+  }
+
+  private static void frame() {
     long now = System.nanoTime();
     long dt = lastFrame == 0 ? 0 : now - lastFrame;
     lastFrame = now;
@@ -175,6 +188,14 @@ public final class FpsTuner {
       }
     }
     if (avgOk && lowsOk) { finished = true; LOG.info("Targets met, no changes needed this session"); return; }
+    int held = !avgOk ? heldByOutsideLimit(avgFps, lowFps) : 0;
+    if (held > 0) {
+      finished = true;
+      LOG.info(String.format("Steady at %.0f FPS, right at a common %d FPS limit: something outside the game (a laptop's"
+          + " battery saver, a driver frame limit) holds it there, and plainer settings would not make it faster."
+          + " Nothing changed this session", avgFps, held));
+      return;
+    }
 
     GfxSettings s = PerformancePresets.loadSettings();
     StringBuilder what = new StringBuilder();
@@ -228,6 +249,11 @@ public final class FpsTuner {
 
   @SubscribeEvent
   public static void onTick(ClientTickEvent.Post event) {
+    if (failed) return;
+    try { tick(); } catch (Throwable t) { stop(t); }
+  }
+
+  private static void tick() {
     // keeps watching for manual changes even after tuning finished, so next launch never overwrites them
     if (!PerformancePresets.isAuto()) { pending = null; return; } // player picked a preset/Custom in the menu
     Minecraft mc = Minecraft.getInstance();
@@ -358,6 +384,20 @@ public final class FpsTuner {
     sampled = 0;
     worldTicks = 0; worldLagTicks = 0; worldWorstMs = 0;
     warmLeft = WARMUP_NS;
+  }
+
+  /** Frame limits that drivers, battery savers and monitors commonly hold a game at. */
+  static final int[] COMMON_LIMITS = {30, 40, 45, 48, 50, 60, 72, 75, 90, 100};
+
+  /**
+   * A limit the game cannot see (a laptop's battery saver, a frame limit set in the graphics driver, AMD Chill) holds
+   * the frame rate at a round number with almost no spread. Then lowering settings only makes the game plainer, never
+   * faster. Returns that limit, or 0 when the frame rate does not look held by one.
+   */
+  static int heldByOutsideLimit(double avgFps, double lowFps) {
+    if (lowFps < avgFps * 0.9) return 0; // a struggling PC has uneven frames
+    for (int c : COMMON_LIMITS) if (avgFps <= c + 0.5 && avgFps >= c - Math.max(1.5, c * 0.025)) return c;
+    return 0;
   }
 
   /** The FPS cap from VSync (monitor refresh) or the frame limit, or 0 when uncapped. */

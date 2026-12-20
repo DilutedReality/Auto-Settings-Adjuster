@@ -290,8 +290,8 @@ public final class Support {
 
       // ---------------- extra effects of other mods (0 light, 1 reduced, 2 high, 3 full)
       e("aeronauticswinds", "Create: Atmospherics", Feature.EFFECTS, "aeronauticswinds-client.toml", s -> { int l = fx(s); return List.of(
-          on("ocean.deckWash", l, 1), // (shorelineSwash stays: it also draws a tsunami flooding the land)
-          on("particles.enableUpdraftParticles", l, 1),
+          on("ocean.deckWash", l, 1), // (shorelineSwash stays: it also draws a tsunami flooding the land;
+          // updraft particles stay too: they are the only way to see where a thermal lifts a glider)
           on("particles.enableGliderTrailParticles", l, 1),
           on("atmosphere.enableColdBreath", l, 1)); }),
       e("particle_core", "Particle Core", Feature.EFFECTS, "particle_core_config.toml", s -> { int l = fx(s); return List.of(
@@ -458,11 +458,23 @@ public final class Support {
     List<Entry> entries = new ArrayList<>(ALL);
     entries.addAll(rules.custom());
     for (Entry e : entries) {
-      if (!installed(e, rules)) continue;
+      // one mod's odd config (or a modpack's rule) never stops the others, and never the game
+      try { applyEntry(e, s, configDir, rules, rec, report, changed, problems, only); }
+      catch (Exception ex) { problems.add(e.name() + ": " + ex); }
+    }
+    rec.save(dir);
+    if (only == null) report.save(dir, rules);
+    return changed;
+  }
+
+  private static void applyEntry(Entry e, GfxSettings s, Path configDir, Rules rules, Records rec, Report report,
+                                 List<String> changed, List<String> problems, BiPredicate<Entry, String> only) {
+    {
+      if (!installed(e, rules)) return;
       if (!rules.inChargeOf(e)) {
         inCharge.put(e.key(), false);
         report.leftAlone(e, "rules.txt names other mods for " + e.feature().word);
-        continue;
+        return;
       }
       for (String file : e.file().split("\\|")) {
         Doc doc = ConfigEdit.load(configDir.resolve(file), e.fmt());
@@ -497,9 +509,6 @@ public final class Support {
         if (ConfigEdit.apply(doc.file, e.fmt(), changes, problems)) changed.add(file);
       }
     }
-    rec.save(dir);
-    if (only == null) report.save(dir, rules);
-    return changed;
   }
 
   static boolean installed(Entry e, Rules rules) {
@@ -983,7 +992,7 @@ public final class Support {
       }
       try {
         Files.createDirectories(dir);
-        Files.write(dir.resolve(FILE), out, StandardCharsets.UTF_8);
+        ConfigEdit.writeAtomic(dir.resolve(FILE), String.join(System.lineSeparator(), out) + System.lineSeparator());
         dirty = false;
       } catch (Exception e) {
         FpsTuner.LOG.warn("Could not save {}: {}", FILE, e.toString());
@@ -1044,7 +1053,7 @@ public final class Support {
         Files.createDirectories(dir);
         Path f = dir.resolve(FILE);
         String text = out.toString();
-        if (!Files.exists(f) || !Files.readString(f, StandardCharsets.UTF_8).equals(text)) Files.writeString(f, text, StandardCharsets.UTF_8);
+        if (!Files.exists(f) || !Files.readString(f, StandardCharsets.UTF_8).equals(text)) ConfigEdit.writeAtomic(f, text);
       } catch (Exception e) {
         FpsTuner.LOG.warn("Could not save {}: {}", FILE, e.toString());
       }

@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "gg.autosettings.mixin.MixinPlugin",
   "client": [
-    "SodiumLockBorderMixin"
+    "SodiumLockBorderMixin",
+    "RsoLockBorderMixin"
   ],
   "injectors": {
     "defaultRequire": 0

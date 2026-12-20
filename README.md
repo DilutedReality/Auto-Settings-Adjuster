@@ -10,10 +10,10 @@ Client only. Minecraft 1.21.1, NeoForge.
 
 ## What it does
 - **Auto:** your graphics card, video memory, screen, processor and memory decide each setting. This is the default.
-- **In game:** if the game drops under 90 FPS or stutters, Auto lowers one setting. If your monitor or an FPS cap holds the game lower than 90, that limit is the goal instead. In the first 30 seconds Auto raises one setting if your PC has plenty of room. It changes things only while you are in a menu or standing still.
+- **In game:** if the game drops under 90 FPS or stutters, Auto lowers one setting. If your monitor or an FPS cap holds the game lower than 90, that limit is the goal instead. A limit set outside the game, such as a laptop's battery saver or a driver frame limit, is recognised too: Auto then leaves your settings alone instead of making the game plainer for nothing. In the first 30 seconds Auto raises one setting if your PC has plenty of room. It changes things only while you are in a menu or standing still.
 - **Never looks broken:** Auto never goes so low that mobs vanish close to you, far terrain cuts into nearby chunks, or effects turn into blocks. Only the Viking preset goes lower, for laptops with built-in graphics.
 - **Presets:** Pause menu > ⚙ Presets has Auto, Viking, Low, Medium, High and Ultra.
-- **Your choices stay yours:** change a setting yourself and Auto leaves it alone. It gets a gold border in Video Settings. In Pause > ⚙ Presets you can hand it back to Auto.
+- **Your choices stay yours:** change a setting yourself and Auto leaves it alone. It gets a gold border in Video Settings (the game's own screen, Sodium's, and Reese's Sodium Options'). In Pause > ⚙ Presets you can hand it back to Auto.
 - **Shaders (with Iris):** Auto starts on the lightest shader pack you have installed and moves to a heavier one only if your PC has room. Pick a pack yourself and Auto never switches it or turns shaders off.
 
 ## Mods it also tunes

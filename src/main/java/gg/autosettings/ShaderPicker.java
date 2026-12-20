@@ -35,6 +35,14 @@ import java.util.List;
  */
 @EventBusSubscriber(modid = AutoSettings.MOD_ID, value = Dist.CLIENT)
 public final class ShaderPicker {
+  /** An unexpected error stops the shader picker for this launch (logged once) instead of the game. */
+  private static volatile boolean failed;
+
+  private static void stop(Throwable t) {
+    failed = true;
+    FpsTuner.LOG.error("Auto's shader picker stopped after an error; the game and the presets are not affected", t);
+  }
+
   static final String[] LADDER = {"MakeUp", "ComplementaryReimagined", "ComplementaryUnbound"};
   /** Well-known packs Auto may move away from at startup (BSL is not on the ladder: it stays the player's pick). */
   private static final String[] KNOWN = {"MakeUp", "BSL", "ComplementaryReimagined", "ComplementaryUnbound"};
@@ -124,6 +132,11 @@ public final class ShaderPicker {
 
   @SubscribeEvent
   public static void onTick(ClientTickEvent.Post event) {
+    if (failed) return;
+    try { tick(); } catch (Throwable t) { stop(t); }
+  }
+
+  private static void tick() {
     Minecraft mc = Minecraft.getInstance();
     Boolean on = PerformancePresets.irisShadersOn();
     if (on == null) return; // no Iris
@@ -199,6 +212,11 @@ public final class ShaderPicker {
 
   @SubscribeEvent
   public static void onFrame(RenderFrameEvent.Post event) {
+    if (failed) return;
+    try { frame(); } catch (Throwable t) { stop(t); }
+  }
+
+  private static void frame() {
     long now = System.nanoTime();
     long dt = lastFrame == 0 ? 0 : now - lastFrame;
     lastFrame = now;

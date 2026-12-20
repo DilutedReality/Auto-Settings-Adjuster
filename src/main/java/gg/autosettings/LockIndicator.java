@@ -21,13 +21,19 @@ public final class LockIndicator {
     return null;
   }
 
+  /** A row of Sodium's own Video Settings screen. */
   public static void draw(Object element, GuiGraphics g) {
     if (broken) return;
+    ControlElement e = (ControlElement) element;
+    drawRow(e.getOption(), e.getRectangle(), g);
+  }
+
+  /** The border round one option row, when the player locked that setting. */
+  public static void drawRow(Option option, ScreenRectangle r, GuiGraphics g) {
+    if (broken || option == null || r == null) return;
     try {
-      ControlElement e = (ControlElement) element;
-      String key = keyOf(e.getOption());
+      String key = keyOf(option);
       if (key == null || !PerformancePresets.isLocked(key)) return;
-      ScreenRectangle r = e.getRectangle();
       int x0 = r.left(), y0 = r.top(), x1 = r.right(), y1 = r.bottom();
       g.fill(x0, y0, x1, y0 + 1, GOLD);
       g.fill(x0, y1 - 1, x1, y1, GOLD);
