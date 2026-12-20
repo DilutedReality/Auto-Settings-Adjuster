@@ -244,6 +244,26 @@ public class SupportTest {
     check(FpsTuner.heldByOutsideLimit(66.0, 63.0) == 0, "steady 66: no common limit, so Auto may lower");
     check(FpsTuner.heldByOutsideLimit(46.0, 45.0) == 0, "46 is between the 45 and 48 limits: not held by either");
 
+    // the ways mods write a range and a list of values in their comments
+    double[] r1 = ConfigEdit.range("# Range: 0 ~ 64");
+    check(r1 != null && r1[0] == 0 && r1[1] == 64, "range with ~");
+    double[] r2 = ConfigEdit.range("// Range: 16 - 64, default: 40");
+    check(r2 != null && r2[0] == 16 && r2[1] == 64, "range with - (Dynamic Surroundings)");
+    double[] r3 = ConfigEdit.range("// Range: 0.5 - 4, step: 0.1, default: 1.0");
+    check(r3 != null && r3[0] == 0.5 && r3[1] == 4, "decimal range with -");
+    double[] r4 = ConfigEdit.range("# Range: -10.0 ~ 10.0");
+    check(r4 != null && r4[0] == -10 && r4[1] == 10, "negative range");
+    check(String.valueOf(ConfigEdit.allowed("# Allowed Values: OFF, FAST, FANCY")).equals("[OFF, FAST, FANCY]"), "allowed values");
+    check(String.valueOf(ConfigEdit.allowed("// Values: FAST, FANCY, FABULOUS, default: \"FANCY\"")).equals("[FAST, FANCY, FABULOUS]"),
+        "values with a default: " + ConfigEdit.allowed("// Values: FAST, FANCY, FABULOUS, default: \"FANCY\""));
+    check(ConfigEdit.allowed("#Values over 10000 are not recommend") == null, "a sentence about values is not a list");
+    check(Support.fit(20, "// Range: 16 - 64, default: 32") .equals(20) && Support.fit(8, "// Range: 16 - 64").equals(16.0), "a value is kept inside a range with -");
+
+    // a small count at the mod's usual value is the pack's own, even when a lower level rounds to the same number
+    Support.Want conifer = Support.share("leaf_settings.coniferLeafSpawnRate", 0, 2, 0.4, 0.6, 0.8).want();
+    check(!Support.autoWritten(conifer, "2"), "the usual 2 is the pack's own (1.6 rounds to 2 too)");
+    check(Support.autoWritten(conifer, "1"), "1 looks like Auto's light level (0.8 written as 1)");
+
     // a config saved with a byte-order mark: its first section is still found, and no temp file is left behind
     fresh(dir, Set.of("aeronauticswinds", "sound_physics_remastered"));
     write(dir.resolve("aeronauticswinds-client.toml"), "﻿[particles]\nstormEffectAmount = 1.0\n");

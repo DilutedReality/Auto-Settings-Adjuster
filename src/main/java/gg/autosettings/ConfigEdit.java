@@ -164,12 +164,14 @@ final class ConfigEdit {
   }
 
   private static final Pattern NUM = Pattern.compile("[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?");
-  private static final Pattern RANGE = Pattern.compile("Range:\\s*(" + NUM.pattern() + ")\\s*~\\s*(" + NUM.pattern() + ")");
+  // "Range: 0 ~ 64" (NeoForge's own configs) or "Range: 16 - 64" (some mods' JSON comments)
+  private static final Pattern RANGE = Pattern.compile("Range:\\s*(" + NUM.pattern() + ")\\s*[~-]\\s*(" + NUM.pattern() + ")");
   private static final Pattern RANGE_MIN = Pattern.compile("Range:\\s*>\\s*(" + NUM.pattern() + ")");
   private static final Pattern RANGE_MAX = Pattern.compile("Range:\\s*<\\s*(" + NUM.pattern() + ")");
-  private static final Pattern ALLOWED = Pattern.compile("Allowed Values:\\s*([^\\n]+)");
+  // "Allowed Values: OFF, FAST, FANCY" or "Values: FAST, FANCY, default: "FANCY"" (the default is not a value)
+  private static final Pattern ALLOWED = Pattern.compile("(?:Allowed )?Values:\\s*([^\\n]+)");
 
-  /** The range a mod states in its comment ("Range: 0 ~ 64", "Range: > 0"), as {min, max}, or null. */
+  /** The range a mod states in its comment ("Range: 0 ~ 64", "Range: 16 - 64", "Range: > 0"), as {min, max}, or null. */
   static double[] range(String comment) {
     if (comment == null || comment.isEmpty()) return null;
     try {
@@ -189,7 +191,11 @@ final class ConfigEdit {
     Matcher m = ALLOWED.matcher(comment);
     if (!m.find()) return null;
     List<String> out = new ArrayList<>();
-    for (String v : m.group(1).split(",")) if (!v.isBlank()) out.add(v.trim());
+    for (String v : m.group(1).split(",")) {
+      String t = v.trim();
+      if (t.isEmpty() || t.toLowerCase(java.util.Locale.ROOT).startsWith("default")) continue;
+      out.add(t.replace("\"", ""));
+    }
     return out.isEmpty() ? null : out;
   }
 

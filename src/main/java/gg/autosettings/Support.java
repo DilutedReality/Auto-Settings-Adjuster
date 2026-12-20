@@ -223,8 +223,13 @@ public final class Support {
           share("performance.mesh_generation.framesToGenerateMesh", l, 5, 2.0, 1.4, 1.0)); }),
       e("betterclouds", "Better Clouds", Feature.CLOUDS, "betterclouds-v1.json", whenOn("enabled"), s -> List.of(
           share("distance", Feature.CLOUDS.level(s), 4.0, 0.5, 0.75, 1.0))),
-      e("embeddium_extra|sodium_extra", "Embeddium Extra", Feature.CLOUDS, "sodium-extra-options.json", s -> List.of(
+      // (Embeddium Extra is a fork of Sodium Extra with the same file; the two are never installed together)
+      e("sodium_extra", "Sodium Extra", Feature.CLOUDS, "sodium-extra-options.json", s -> List.of(
           share("extra_settings.cloud_distance", Feature.CLOUDS.level(s), 100, 0.5, 0.75, 1.0))),
+      e("embeddium_extra", "Embeddium Extra", Feature.CLOUDS, "sodium-extra-options.json", s -> List.of(
+          share("extra_settings.cloud_distance", Feature.CLOUDS.level(s), 100, 0.5, 0.75, 1.0))),
+      e("dsurround", "Dynamic Surroundings", Feature.CLOUDS, "dsurround/dsurround.json", whenOn("weatherOptions.enableDynamicClouds"), s -> List.of(
+          share("weatherOptions.cloudDistance", Feature.CLOUDS.level(s), 24, 0.5, 0.75, 1.0))),
 
       // ---------------- weather particles: a share of the pack's own amounts (never none: rain stays visible)
       e("aeronauticswinds", "Create: Atmospherics", Feature.WEATHER, "aeronauticswinds-client.toml",
@@ -244,6 +249,12 @@ public final class Support {
           scale("rain_amount", s.glassFx / 2.0, 2), scale("snow_amount", s.glassFx / 2.0, 2), scale("dust_amount", s.glassFx / 2.0, 2))),
       e("visuality", "Visuality", Feature.WEATHER, "visuality/config.toml", whenOn("waterCircle.enabled"), s -> List.of(
           scale("waterCircle.density", s.waterCircles / 16.0, 16))),
+      // Dynamic Surroundings draws rain and snow as drops near the player, and mist over swamps
+      e("dsurround", "Dynamic Surroundings", Feature.WEATHER, "dsurround/dsurround.json",
+          whenOn("weatherOptions.enableParticlePrecipitation", "weatherOptions.enableGroundFog"), s -> List.of(
+          scale("weatherOptions.precipitationDensity", Math.max(0.3, s.weatherParticles), 100),
+          scale("weatherOptions.precipitationRange", 0.5 + s.weatherParticles / 2, 14),
+          st("weatherOptions.groundFogQuality", Feature.WEATHER.level(s), "FAST", "FAST", "FANCY", "FANCY"))),
 
       // ---------------- dynamic lights (they stay on: players use a held torch to see)
       e("lambdynlights", "LambDynamicLights", Feature.LIGHTS, "lambdynlights.toml", unless("mode", "off"), s -> { int l = Feature.LIGHTS.level(s); return List.of(
@@ -265,6 +276,10 @@ public final class Support {
           share("renderDistanceLOD", Feature.MODELS.level(s), 14, 0.6, 0.8, 1.0))),
       e("lodestone", "Lodestone", Feature.MODELS, "lodestone-client.toml", s -> List.of(
           share(p("model.lod_distance_multiplier"), Feature.MODELS.level(s), 1.0, 0.5, 0.75, 1.0))),
+      // how often random and emissive textures are checked again (left alone when the pack has it on Never)
+      e("entity_texture_features", "Entity Texture Features", Feature.MODELS, "entity_texture_features.json",
+          unless("textureUpdateFrequency_V2", "Never"), s -> List.of(
+          st("textureUpdateFrequency_V2", Feature.MODELS.level(s), "Slow", "Average", "Fast", "Fast"))),
 
       // ---------------- sound (sounds are never silenced: only how much work goes into echo and muffling)
       e("sound_physics_remastered", "Sound Physics Remastered", Feature.SOUND, "sound_physics_remastered/soundphysics.properties", s -> { int l = Feature.SOUND.level(s); return List.of(
@@ -275,6 +290,10 @@ public final class Support {
           cheapTrue("strict_occlusion", l, 1),
           on("sound_direction_evaluation", l, 1),
           share("max_sound_processing_distance", l, 512.0, 0.5, 0.75, 1.0)); }),
+      e("dsurround", "Dynamic Surroundings", Feature.SOUND, "dsurround/dsurround.json", whenOn("enhancedSounds.enableEnhancedSounds"), s -> { int l = Feature.SOUND.level(s); return List.of(
+          share("enhancedSounds.reverbRays", l, 32, 0.5, 0.75, 1.0),
+          share("enhancedSounds.reverbBounces", l, 4, 0.5, 0.75, 1.0),
+          cheapTrue("enhancedSounds.simplifiedSharedAirspace", l, 1)); }),
 
       // ---------------- sea and plants (Create: Atmospherics), ship wakes (Sable Waves)
       e("aeronauticswinds", "Create: Atmospherics", Feature.SEA, "aeronauticswinds-client.toml", s -> { int l = Feature.SEA.level(s); return List.of(
@@ -420,7 +439,28 @@ public final class Support {
           on(p("general.client_renderBlood"), fx(s), 1))),
       e("createpropulsion", "Create Propulsion", Feature.EFFECTS, "createpropulsion-common.toml", s -> { int l = fx(s); return List.of(
           share(p("thruster.clientParticlesPerTick"), l, 4, 0.5, 0.75, 1.0),
-          share(p("solidFuelThruster.solidFuelThrusterParticleCountMultiplier"), l, 0.35, 0.5, 0.75, 1.0)); })
+          share(p("solidFuelThruster.solidFuelThrusterParticleCountMultiplier"), l, 0.35, 0.5, 0.75, 1.0)); }),
+      // falling leaves and snow from leaf blocks: fewer and shorter-lived on the low levels, never none
+      e("fallingleaves", "Falling Leaves", Feature.EFFECTS, "fallingleaves-client.toml", s -> { int l = fx(s); return List.of(
+          share("leaf_settings.leafSpawnRate", l, 10, 0.4, 0.6, 0.8),
+          share("leaf_settings.coniferLeafSpawnRate", l, 2, 0.4, 0.6, 0.8),
+          share("leaf_settings.leafLifespan", l, 200, 0.6, 0.8, 1.0),
+          share("snow.snowSpawnRate", l, 10, 0.4, 0.6, 0.8)); }),
+      // Particular: its "spawnChance" values are one-in-N (higher = fewer), so their shares are above 1
+      e("particular", "Particular", Feature.EFFECTS, "particular-common.toml", s -> { int l = fx(s); return List.of(
+          share("general.advancedSettings.fallingLeavesSettings.spawnChance", l, 60, 2.5, 1.6, 1.25),
+          share("general.advancedSettings.leafSnowSettings.spawnChance", l, 30, 2.5, 1.6, 1.25),
+          share("general.advancedSettings.caveDustSettings.spawnChance", l, 700, 2.0, 1.5, 1.2),
+          share("general.advancedSettings.cascadeSettings.foamDensity", l, 1.0, 0.4, 0.6, 0.8),
+          share("general.advancedSettings.cascadeSettings.mistDensity", l, 1.0, 0.4, 0.6, 0.8),
+          share("general.advancedSettings.emberSettings.emberAmount", l, 1.0, 0.5, 0.75, 1.0),
+          share("general.advancedSettings.pollenAndSporeSettings.pollenFrequency", l, 0.05, 0.5, 0.75, 1.0),
+          share("general.advancedSettings.pollenAndSporeSettings.sporeFrequency", l, 0.03, 0.5, 0.75, 1.0)); }),
+      // Dynamic Surroundings: how far out block and mob effects show, and waterfall mist (the splash stays)
+      e("dsurround", "Dynamic Surroundings", Feature.EFFECTS, "dsurround/dsurround.json", s -> { int l = fx(s); return List.of(
+          share("blockEffects.blockEffectRange", l, 40, 0.6, 0.8, 1.0),
+          share("entityEffects.entityEffectRange", l, 32, 0.6, 0.8, 1.0),
+          on("waterfallOptions.enableMist", l, 1)); })
   );
 
   // ------------------------------------------------------------------ state
@@ -546,6 +586,8 @@ public final class Support {
       for (int i = 0; i < v.length - 1; i++) if (v[i] != PACK && !same(v[i], String.valueOf(full)) && same(v[i], cur)) return true;
     }
     if (w instanceof Share sh && sh.ladder() != null) {
+      // the mod's own usual value is the pack's (a small count such as 2 can round to the same number as a lower level)
+      if (same(sh.usual(), unquote(cur))) return false;
       for (double f : sh.ladder()) if (Math.abs(f - 1) > 1e-9 && same(sh.usual() * f, cur)) return true;
     }
     return false;
@@ -1017,22 +1059,31 @@ public final class Support {
       StringBuilder l = new StringBuilder("  ").append(w.path().split("\\|")[0].replaceFirst("^\\?", ""));
       l.append(" = ").append(now == null ? "left as it is (" + before + ")" : now);
       l.append("   [pack's own: ").append(pack == null ? (w.want() instanceof Fixed ? "-" : "not known") : pack).append("]");
-      l.append("   ").append(levels(w.want(), pack));
+      l.append("   ").append(levels(w.want(), pack, before, comment));
       double[] r = ConfigEdit.range(comment);
       if (r != null && Math.abs(r[0]) < 1e9 && Math.abs(r[1]) < 1e9) l.append("   (the mod allows ").append(show(r[0])).append(" to ").append(show(r[1])).append(")");
       else if (r != null && Math.abs(r[0]) < 1e9) l.append("   (the mod allows ").append(show(r[0])).append(" or more)");
       used.append(l).append('\n');
     }
 
-    private static String levels(Want w, String pack) {
+    /** Each level's value as Auto would write it: inside the mod's range, and whole for a whole-number setting. */
+    private static String levels(Want w, String pack, String before, String comment) {
       if (w instanceof Fixed) return "picked for this PC";
       if (w instanceof Capped c) return c.top() ? "picked for this PC (the pack's own on the highest level)" : "picked for this PC, never past the pack's own";
       if (w instanceof Share sh && sh.ladder() == null) return Math.round(sh.factor() * 100) + "% of the pack's own";
+      boolean whole = before != null && unquote(before).equals(before.trim()) && before.trim().matches("[-+]?\\d[\\d_]*");
       List<String> v = new ArrayList<>();
       for (int i = 0; i < 4; i++) {
         Want at = w instanceof Steps st ? new Steps(i, st.steps(), st.cap())
             : new Share(i >= 3 ? 1.0 : ((Share) w).ladder()[i], ((Share) w).usual(), ((Share) w).ladder());
-        v.add(show(resolve(at, pack)));
+        Object val = resolve(at, pack);
+        Object fitted = fit(val, comment);
+        if (fitted != null) val = fitted;
+        if (whole && val != null && num(String.valueOf(val)) != null) {
+          String lit = ConfigEdit.literal(before, val);
+          if (lit != null) val = lit;
+        }
+        v.add(show(val));
       }
       return "light/reduced/high/full: " + String.join(" / ", v);
     }

@@ -28,13 +28,13 @@ When one of these is installed, Auto tunes its costly settings to the same level
 
 - **Renderers:** Sodium, Embeddium
 - **Distant terrain:** Distant Horizons, Turbo for Distant Horizons
-- **Clouds:** Simple Clouds, Better Clouds, Create: Atmospherics, Distant Horizons, Embeddium Extra
-- **Weather particles:** Particle Rain, Weather2, Weatherglass, Visuality, Create: Atmospherics, Simple Clouds
+- **Clouds:** Simple Clouds, Better Clouds, Create: Atmospherics, Distant Horizons, Dynamic Surroundings, Sodium Extra, Embeddium Extra
+- **Weather particles:** Particle Rain, Weather2, Weatherglass, Visuality, Create: Atmospherics, Simple Clouds, Dynamic Surroundings
 - **Dynamic lights:** LambDynamicLights, Sodium Dynamic Lights, TaCZ gun lights
-- **Model detail:** Entity Model Features, 3D Skin Layers, Lodestone
-- **Sound:** Sound Physics Remastered
+- **Model detail:** Entity Model Features, Entity Texture Features, 3D Skin Layers, Lodestone
+- **Sound:** Sound Physics Remastered, Dynamic Surroundings
 - **Sea:** Create: Atmospherics, Sable Waves
-- **Extra effects:** Particle Core, Subtle Effects, Physics Mod, Create, Flywheel, Create Big Cannons, Create: Deep Seas, Crush Depth, Steam 'n' Rails, Loconautics, Create Propulsion, Timeless and Classics Zero, TaCZ Tactical Breaching, Mekanism, Applied Energistics 2, Advanced AE, PneumaticCraft, Tinkers' Construct, Alex's Caves, Mowzie's Mobs, Quark, Supplementaries, Amendments, Better Combat, More Culling, Tide, What Are They Up To, Zombie Awareness, Coasters Immersion
+- **Extra effects:** Particle Core, Subtle Effects, Particular, Falling Leaves, Dynamic Surroundings, Physics Mod, Create, Flywheel, Create Big Cannons, Create: Deep Seas, Crush Depth, Steam 'n' Rails, Loconautics, Create Propulsion, Timeless and Classics Zero, TaCZ Tactical Breaching, Mekanism, Applied Energistics 2, Advanced AE, PneumaticCraft, Tinkers' Construct, Alex's Caves, Mowzie's Mobs, Quark, Supplementaries, Amendments, Better Combat, More Culling, Tide, What Are They Up To, Zombie Awareness, Coasters Immersion
 
 ### How it handles other mods
 - **Only settings that cost frame rate.** Auto changes particle counts, effect distances, and cloud, light and model detail.
@@ -102,7 +102,7 @@ Each kind of setting has four levels: light, reduced, high and full. Full is the
 - Client only: it does nothing on a server, and players don't need it to join.
 
 ## Tested with
-Minecraft 1.21.1 on NeoForge 21.1.265: with no other mods; with Embeddium 1.0.15 and Embeddium Extra; with Sodium 0.8.15, Reese's Sodium Options, Iris 1.8.14 Beta 1, Physics Mod, Simple Clouds, Better Clouds, Particle Rain, Weather2, Subtle Effects, 3D Skin Layers and Sodium Dynamic Lights; and in a modpack with 214 mods, among them Sodium 0.8.13, Iris, Distant Horizons, Create and Create: Atmospherics. Its settings for other mods were also checked outside the game on copies of the real config files of two modpacks: every supported mod at once, none, and 300 random mixes of mods, each through every preset.
+Minecraft 1.21.1 on NeoForge 21.1.265: with no other mods; with Embeddium 1.0.15 and Embeddium Extra; with Sodium 0.8.15, Reese's Sodium Options, Iris 1.8.14 Beta 1, Physics Mod, Simple Clouds, Better Clouds, Particle Rain, Weather2, Subtle Effects, 3D Skin Layers and Sodium Dynamic Lights; with Sodium 0.8.15, Sodium Extra 0.9.7, Dynamic Surroundings 0.4.9, Particular 1.6.3, Falling Leaves 2.6.0 and Entity Texture Features 7.2.10; and in a modpack with 214 mods, among them Sodium 0.8.13, Iris, Distant Horizons, Create and Create: Atmospherics. Its settings for other mods were also checked outside the game on copies of the real config files of two modpacks: every supported mod at once, none, and 300 random mixes of mods, each through every preset.
 
 ## Credits
 Made for the Gears & Grimoires modpack and shared so everyone can use it. MIT licence.
