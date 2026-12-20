@@ -4,20 +4,27 @@
 
 **Video settings picked for your PC, then tuned while you play.**
 
-Auto Settings Adjuster reads your graphics card, video memory, screen, processor and memory and sets every video setting to match. Then it watches your frame rate in game and changes one setting at a time until the game runs smoothly. When popular mods such as Sodium, Distant Horizons, Particle Rain or Create are installed, it tunes their costly settings too.
+Minecraft starts every PC on the same video settings, and in a modded game many of the costly settings sit in other mods' config files. On a weak PC the game stutters, and on a strong one it looks plainer than it has to. This mod reads your graphics card, video memory, screen, processor and memory and sets every video setting to match. Then it watches your frame rate in game and changes one setting at a time until the game runs smoothly.
 
-Works on its own, with or without other mods. Client only, for Minecraft 1.21.1 with NeoForge.
+Works on its own, with or without other mods. When popular mods such as Sodium, Distant Horizons, Particle Rain or Create are installed, it tunes their costly settings too.
 
-## What it does
+## When you start the game
 - **Auto picks each setting.** Your graphics card, video memory, screen, processor and memory decide every setting. Auto is the default preset.
-- **It keeps adjusting while you play.** If the game drops under 90 FPS or stutters, Auto lowers one setting. If your monitor or an FPS cap holds the game below 90, that limit becomes the goal instead. Auto also recognises a limit set outside the game, such as a laptop's battery saver or a driver frame limit, and then leaves your settings alone instead of making the game plainer for nothing. In the first 30 seconds it raises one setting if your PC has plenty of room. It only changes things while you are in a menu or standing still.
-- **Never so low that it looks broken.** Auto never goes so low that mobs vanish close to you, far terrain cuts into nearby chunks, or effects turn into blocks. Only the Viking preset goes lower, for laptops with built-in graphics.
-- **Six presets.** Pause > ⚙ Presets has Auto, Viking, Low, Medium, High and Ultra.
-- **Settings you change are left alone.** Change a setting yourself and Auto stops touching it. It gets a gold border in Video Settings (the game's own screen, Sodium's and Reese's Sodium Options'), and Pause > ⚙ Presets can hand it back to Auto.
+- **Six presets.** Pause > ⚙ Presets has Auto, Viking, Low, Medium, High and Ultra. Viking goes lowest, for laptops with built-in graphics.
 - **Shaders, with Iris.** Auto starts on the lightest shader pack you have installed and moves to a heavier one only if your PC has room. Pick a pack yourself and Auto never switches it or turns shaders off.
 
+## While you play
+- **It keeps adjusting.** If the game drops under 90 FPS or stutters, Auto lowers one setting. If your monitor or an FPS cap holds the game below 90, that limit becomes the goal instead. In the first 30 seconds it raises one setting if your PC has plenty of room.
+- **Only when it doesn't get in the way.** Auto changes things only while you are in a menu or standing still. After 10 minutes of play it stops and keeps what it found.
+- **Limits outside the game.** A limit set outside the game, such as a laptop's battery saver or a driver frame limit, holds the frame rate at a round number. Auto recognises it and leaves your settings alone instead of making the game plainer for nothing.
+- **Settings you change are left alone.** Change a setting yourself and Auto stops touching it. It gets a gold border in Video Settings (the game's own screen, Sodium's and Reese's Sodium Options'), and Pause > ⚙ Presets can hand it back to Auto.
+
+## Never so low that it looks broken
+- Mobs never vanish close to you, far terrain never cuts into nearby chunks, and effects never turn into blocks. Only the Viking preset goes lower than that.
+- Auto never hides blocks, mobs or items, never makes sounds silent, and never turns off something you need to play, such as the particles that show Create: Atmospherics' updrafts for gliders.
+
 ## Mods it also tunes
-When one of these is installed, Auto tunes its costly settings to the same level as the rest.
+When one of these is installed, Auto tunes its costly settings to the same level as the rest. None of them is needed.
 
 - **Renderers:** Sodium, Embeddium
 - **Distant terrain:** Distant Horizons, Turbo for Distant Horizons
@@ -30,32 +37,11 @@ When one of these is installed, Auto tunes its costly settings to the same level
 - **Extra effects:** Particle Core, Subtle Effects, Physics Mod, Create, Flywheel, Create Big Cannons, Create: Deep Seas, Crush Depth, Steam 'n' Rails, Loconautics, Create Propulsion, Timeless and Classics Zero, TaCZ Tactical Breaching, Mekanism, Applied Energistics 2, Advanced AE, PneumaticCraft, Tinkers' Construct, Alex's Caves, Mowzie's Mobs, Quark, Supplementaries, Amendments, Better Combat, More Culling, Tide, What Are They Up To, Zombie Awareness, Coasters Immersion
 
 ### How it handles other mods
-- **Only settings that cost frame rate.** Auto changes particle counts, effect distances, and cloud, light and model detail. It never hides blocks, mobs or items, never makes sounds silent, and never turns off something you need to play.
+- **Only settings that cost frame rate.** Auto changes particle counts, effect distances, and cloud, light and model detail.
 - **Two mods doing the same job.** When two mods both draw clouds, for example, Auto tunes the one that is drawing them. If a mod's own switch for something is off (say, Create: Atmospherics' custom clouds), Auto leaves that mod's settings for it alone.
 - **Each mod's own limits.** Auto reads the limits a mod writes in its config ("Range" and "Allowed Values") and stays inside them.
 - **The modpack's own values.** The settings a modpack ships with count as the pack's own. On the highest level Auto writes them back. Below that it never goes past them, and anything the pack switched off stays off.
 - **Only settings that exist.** Auto never adds a setting a mod doesn't have, and if a setting appears twice in a file, Auto leaves it alone.
-
-## Requirements
-- Minecraft 1.21.1 with NeoForge 21.1 or newer.
-- Nothing else. Auto only changes mods that are installed, and only the settings it lists in `what-auto-changes.txt`.
-- Client only: it does nothing on a server, and players don't need it to join.
-- It replaces Gears & Grimoires: Auto Graphics, so remove `gg-autographics` from the mods folder if you have it.
-
-## Credits
-Made for the Gears & Grimoires modpack, where it started as Gears & Grimoires: Auto Graphics, and shared so everyone can use it. MIT licence.
-
-## Pictures
-The preset screen (Pause > ⚙ Presets): what the current preset sets, which installed mods it tunes, and what Auto found on this PC.
-
-![](docs/screenshots/1-presets.jpg)
-
-Each preset at the same spot in a modpack with 214 mods (1920 x 1080, RTX 4080 SUPER): Viking 1,088 FPS, Low 972, Medium 934, High 320 with Complementary Reimagined, Ultra 237 with Complementary Unbound.
-
-![](docs/screenshots/2-presets-fps.jpg)
-
-## Bug reports
-Please report problems in the [issues](https://github.com/DilutedReality/Auto-Settings-Adjuster/issues): add your `latest.log`, and if it is about another mod, your `config/auto_settings_adjuster/what-auto-changes.txt`.
 
 ## For modpack makers
 Auto keeps three files in `config/auto_settings_adjuster/`. Ship the whole folder with your pack.
@@ -101,6 +87,37 @@ The kinds are `leaves`, `terrain`, `clouds`, `weather`, `lights`, `models`, `eff
 
 ### The levels
 Each kind of setting has four levels: light, reduced, high and full. Full is the pack's own value. Roughly, Viking and Low use light, Medium uses reduced, High uses high and Ultra uses full. Auto picks each kind separately for each PC, so a PC with a strong graphics card and a weak processor can get full clouds and reduced sound.
+
+## Known limits
+- **Embeddium:** its Video Settings screen shows no gold border on settings you changed yourself. Auto still leaves them alone.
+- **First launch:** some mods read their settings only when the game starts, so on the very first launch a few of Auto's changes show after one restart.
+- **On a server** the server decides the simulation distance and how busy the world is. Auto only changes what your own PC draws.
+- **Shader packs** are picked with Iris only.
+- **Mods Auto doesn't know** are left as they are. A modpack can add them with `rules.txt`.
+
+## Requirements
+- Minecraft 1.21.1 with NeoForge 21.1 or newer.
+- Nothing else. Every other mod is optional: Auto only changes mods that are installed, and only the settings it lists in `what-auto-changes.txt`.
+- For shader packs: Iris.
+- Client only: it does nothing on a server, and players don't need it to join.
+
+## Tested with
+Minecraft 1.21.1 on NeoForge 21.1.265: with no other mods; with Embeddium 1.0.15 and Embeddium Extra; with Sodium 0.8.15, Reese's Sodium Options, Iris 1.8.14 Beta 1, Physics Mod, Simple Clouds, Better Clouds, Particle Rain, Weather2, Subtle Effects, 3D Skin Layers and Sodium Dynamic Lights; and in a modpack with 214 mods, among them Sodium 0.8.13, Iris, Distant Horizons, Create and Create: Atmospherics. Its settings for other mods were also checked outside the game on copies of the real config files of two modpacks: every supported mod at once, none, and 300 random mixes of mods, each through every preset.
+
+## Credits
+Made for the Gears & Grimoires modpack and shared so everyone can use it. MIT licence.
+
+## Pictures
+The preset screen (Pause > ⚙ Presets): what the current preset sets, which installed mods it tunes, and what Auto found on this PC.
+
+![](docs/screenshots/1-presets.jpg)
+
+Each preset at the same spot in a modpack with 214 mods (1920 x 1080, RTX 4080 SUPER): Viking 1,088 FPS, Low 972, Medium 934, High 320 with Complementary Reimagined, Ultra 237 with Complementary Unbound.
+
+![](docs/screenshots/2-presets-fps.jpg)
+
+## Bug reports
+Please report problems in the [issues](https://github.com/DilutedReality/Auto-Settings-Adjuster/issues): say which preset and which mods, and add your `latest.log`. If it is about another mod, add your `config/auto_settings_adjuster/what-auto-changes.txt` too.
 
 ## The source
 The source is on [GitHub](https://github.com/DilutedReality/Auto-Settings-Adjuster), in `src/main/java/gg/autosettings`:
