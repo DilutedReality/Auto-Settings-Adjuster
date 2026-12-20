@@ -92,6 +92,8 @@ The source is on [GitHub](https://github.com/DilutedReality/Auto-Settings-Adjust
 
 ![](docs/screenshots/1-presets.jpg)
 
+![](docs/screenshots/2-presets-fps.jpg)
+
 ## The source
 `src/main/java/gg/autosettings`:
 - `HardwareTiers`, `SmartTune`: read the PC (graphics card, video memory, screen, processor, memory) and pick each setting.
