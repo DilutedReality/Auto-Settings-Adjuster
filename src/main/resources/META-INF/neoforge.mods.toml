@@ -11,12 +11,12 @@ authors = "Gears & Grimoires"
 displayURL = "https://github.com/DilutedReality/Auto-Settings-Adjuster"
 displayTest = "IGNORE_ALL_VERSION"
 description = '''
-Reads your PC, tunes every video setting to match, then checks your frame rate in-game and adjusts one setting at a time. Works on its own; also tunes the costly settings of many popular mods when they are installed (none of them is needed). Client only.
-- Auto: graphics card, video memory, screen, CPU and memory decide each setting. In-game it lowers one setting at a time if you drop under 90 FPS or stutter, and in the first 30 seconds raises one if you are far above (works with VSync and FPS caps). Changes wait until you are in a menu or standing still.
-- Never so low that the world looks broken (no missing entities or spell particles, no far terrain clipping into near chunks).
-- Presets in Pause > Presets: Viking (integrated graphics), Low, Medium, High, Ultra.
-- Change a setting yourself and Auto leaves it alone: it gets a gold border in Video Settings, and Pause > Presets lets you give it back.
-- With Iris: Auto starts on the lightest installed shader pack and moves to a heavier one only if your PC has room.
+Reads your PC and sets every video setting to match, then checks your frame rate in game and changes one setting at a time until the game runs smoothly. Works on its own, and also tunes the costly settings of many popular mods when they are installed (none of them is needed). Client only, not needed on servers.
+- Auto: your graphics card, video memory, screen, processor and memory decide each setting. In game it lowers one setting if you drop under 90 FPS or stutter, and in the first 30 seconds raises one if you are far above. It works with VSync and FPS caps, and changes things only while you are in a menu or standing still.
+- Never so low that the world looks broken: no missing entities or spell particles, and no far terrain clipping into nearby chunks.
+- Presets in Pause > Presets: Auto, Viking (for built-in graphics), Low, Medium, High and Ultra.
+- Change a setting yourself and Auto leaves it alone. It gets a gold border in Video Settings, and Pause > Presets lets you hand it back to Auto.
+- With Iris, Auto starts on the lightest shader pack you have installed and moves to a heavier one only if your PC has room.
 '''
 
 [[mixins]]

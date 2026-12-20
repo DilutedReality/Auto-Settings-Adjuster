@@ -1,3 +1,3 @@
-# Image titles for the CurseForge Images tab (file | title | description)
-1-presets.jpg | The preset screen | Pause > Presets: what the current preset sets, which installed mods it tunes, and what Auto found on this PC.
-2-presets-fps.jpg | Frame rate of each preset | The same spot in a 214-mod pack, 1920x1080, RTX 4080 SUPER: Viking 1,088 FPS, Low 972, Medium 934, High 320 (Complementary Reimagined), Ultra 237 (Complementary Unbound).
+# Image titles for the CurseForge Images tab (file | title | description). The description is also the picture's caption in the GitHub README.
+1-presets.jpg | The preset screen | The preset screen (Pause > ⚙ Presets): what the current preset sets, which installed mods it tunes, and what Auto found on this PC.
+2-presets-fps.jpg | Frame rate of each preset | Each preset at the same spot in a modpack with 214 mods (1920 x 1080, RTX 4080 SUPER): Viking 1,088 FPS, Low 972, Medium 934, High 320 with Complementary Reimagined, Ultra 237 with Complementary Unbound.
