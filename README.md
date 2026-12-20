@@ -120,7 +120,7 @@ Each preset at the same spot in a modpack with 214 mods (1920 x 1080, RTX 4080 S
 Please report problems in the [issues](https://github.com/DilutedReality/Auto-Settings-Adjuster/issues): say which preset and which mods, and add your `latest.log`. If it is about another mod, add your `config/auto_settings_adjuster/what-auto-changes.txt` too.
 
 ## The source
-The source is on [GitHub](https://github.com/DilutedReality/Auto-Settings-Adjuster), in `src/main/java/gg/autosettings`:
+The mod's code is in `src/main/java/gg/autosettings`:
 - `HardwareTiers`, `SmartTune`: read the PC (graphics card, video memory, screen, processor, memory) and pick each setting.
 - `FpsTuner`, `TuneLadder`: measure the frame rate in game and change one setting at a time.
 - `PerformancePresets`, `GfxSettings`: the presets, the settings they hold, and applying them.
