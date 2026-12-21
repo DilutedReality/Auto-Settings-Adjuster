@@ -11,17 +11,19 @@ Works on its own, with or without other mods. When popular mods such as Sodium, 
 ## When you start the game
 - **Auto picks each setting.** Your graphics card, video memory, screen, processor and memory decide every setting. Auto is the default preset.
 - **Six presets.** Pause > ⚙ Presets has Auto, Viking, Low, Medium, High and Ultra. Viking goes lowest, for laptops with built-in graphics.
-- **Shaders, with Iris.** Auto starts on the lightest shader pack you have installed and moves to a heavier one only if your PC has room. Pick a pack yourself and Auto never switches it or turns shaders off.
+- **Shaders, with Iris.** On its first start Auto leaves shaders off; press K to turn them on whenever you like. While they are on, Auto moves between MakeUp - Ultra Fast, Complementary Reimagined and Complementary Unbound when you have them (their Euphoria Patches versions too). It starts on the lightest and moves to a heavier one only if your PC has room. Other shader packs are never switched. Pick a pack yourself in Iris' menu and Auto keeps it and leaves the shader switch alone. The High and Ultra presets turn shaders on.
+- **Memory advice.** If Minecraft has much less memory than its mods need while your PC has plenty to spare, or more than 16 GB, a message at start says how much to set in your launcher. Auto never changes the launcher's memory itself.
 
 ## While you play
-- **It keeps adjusting.** If the game drops under 90 FPS or stutters, Auto lowers one setting. If your monitor or an FPS cap holds the game below 90, that limit becomes the goal instead. In the first 30 seconds it raises one setting if your PC has plenty of room.
+- **It keeps adjusting.** If the game falls below about 100 FPS (a goal of 90 with a safety margin) or stutters, Auto lowers one setting. If VSync or an FPS cap holds the game lower, that cap becomes the goal instead. In the first 30 seconds it raises settings one at a time if your PC has plenty of room.
 - **Only when it doesn't get in the way.** Auto changes things only while you are in a menu or standing still. After 10 minutes of play it stops and keeps what it found.
 - **Limits outside the game.** A limit set outside the game, such as a laptop's battery saver or a driver frame limit, holds the frame rate at a round number. Auto recognises it and leaves your settings alone instead of making the game plainer for nothing.
-- **Settings you change are left alone.** Change a setting yourself and Auto stops touching it. It gets a gold border in Video Settings (the game's own screen, Sodium's and Reese's Sodium Options'), and Pause > ⚙ Presets can hand it back to Auto.
+- **Video settings you change are left alone.** Change render distance, simulation distance, graphics, particles, clouds, entity distance or biome blend yourself, or pick a shader pack, and Auto stops touching it. It gets a gold border in Video Settings (the game's own screen, Sodium's and Reese's Sodium Options'), and Pause > ⚙ Presets can hand it back to Auto.
+- **Other mods' settings.** A value you set in another mod's own menu counts as that mod's highest level from the next start: Auto keeps it on the top level and works out the lower levels from it. To keep one setting exactly as you set it on every level, add a `skip:` line to `config/auto_settings_adjuster/rules.txt`.
 
 ## Never so low that it looks broken
 - Mobs never vanish close to you, far terrain never cuts into nearby chunks, and effects never turn into blocks. Only the Viking preset goes lower than that.
-- Auto never hides blocks, mobs or items, never makes sounds silent, and never turns off something you need to play, such as the particles that show Create: Atmospherics' updrafts for gliders.
+- Auto never hides blocks, mobs or items near you (on the lower levels a few mods draw small item details, such as items in frames or inside machines, over a shorter distance), never makes sounds silent, and never turns off something you need to play, such as the particles that show Create: Atmospherics' updrafts for gliders.
 
 ## Mods it also tunes
 When one of these is installed, Auto tunes its costly settings to the same level as the rest. None of them is needed.
@@ -83,7 +85,7 @@ in-charge: clouds | simpleclouds
 pack-values: ignore
 ```
 
-The kinds are `leaves`, `terrain`, `clouds`, `weather`, `lights`, `models`, `effects`, `sound` and `sea`. Files can be `.toml`, `.json`, `.json5` or `.properties`. A line Auto doesn't understand is named in the game log, and the other lines still work.
+The kinds are `leaves`, `terrain`, `clouds`, `weather`, `lights`, `models`, `effects`, `sound` and `sea`. Files must be inside `config/` and end in `.toml`, `.json`, `.json5` or `.properties`; a line naming any other file is left alone. A line Auto doesn't understand is named in the game log, and the other lines still work.
 
 ### The levels
 Each kind of setting has four levels: light, reduced, high and full. Full is the pack's own value. Roughly, Viking and Low use light, Medium uses reduced, High uses high and Ultra uses full. Auto picks each kind separately for each PC, so a PC with a strong graphics card and a weak processor can get full clouds and reduced sound.

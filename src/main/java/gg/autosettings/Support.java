@@ -516,8 +516,11 @@ public final class Support {
         report.leftAlone(e, "rules.txt names other mods for " + e.feature().word);
         return;
       }
+      Path base = configDir.toAbsolutePath().normalize();
       for (String file : e.file().split("\\|")) {
-        Doc doc = ConfigEdit.load(configDir.resolve(file), e.fmt());
+        Path target = base.resolve(file).normalize();
+        if (!target.startsWith(base)) { problems.add(file + " is not inside the config folder, left alone"); continue; }
+        Doc doc = ConfigEdit.load(target, e.fmt());
         if (doc == null) continue;
         List<Setting> wants = rules.adjust(e, file, e.settings().apply(s), s);
         Map<String, String> pack = new HashMap<>();
@@ -840,6 +843,8 @@ public final class Support {
         }
         case "values" -> {
           if (parts.length < 3) { problems.add("rules.txt line " + n + ": values needs file | setting | values"); return; }
+          String bad = badFile(parts[0]);
+          if (bad != null) { problems.add("rules.txt line " + n + ": " + bad); return; }
           String[] vs = parts[2].split(",");
           if (vs.length != 1 && vs.length != 4) { problems.add("rules.txt line " + n + ": give 4 values (light, reduced, high, full) or 1"); return; }
           Object[] row = new Object[7];
@@ -859,6 +864,19 @@ public final class Support {
         }
         default -> problems.add("rules.txt line " + n + ": unknown word " + word);
       }
+    }
+
+    /** Why a values line's file can't be used, or null: only config files inside the config folder may be changed. */
+    static String badFile(String file) {
+      String n = file.replace('\\', '/');
+      if (n.isEmpty()) return "values needs a file name";
+      boolean outside = n.startsWith("/") || n.startsWith("~") || n.matches("^[A-Za-z]:.*");
+      for (String part : n.split("/")) if (part.equals("..")) outside = true;
+      if (outside) return file + " is not inside the config folder, left alone";
+      String l = n.toLowerCase(Locale.ROOT);
+      if (!(l.endsWith(".toml") || l.endsWith(".json") || l.endsWith(".json5") || l.endsWith(".properties")))
+        return file + ": only .toml, .json, .json5 and .properties files can be changed, left alone";
+      return null;
     }
 
     static Object parseValue(String raw) {

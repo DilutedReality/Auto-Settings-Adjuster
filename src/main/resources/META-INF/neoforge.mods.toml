@@ -5,18 +5,19 @@ issueTrackerURL = "https://github.com/DilutedReality/Auto-Settings-Adjuster/issu
 
 [[mods]]
 modId = "auto_settings_adjuster"
-version = "1.0.0"
+version = "1.0.1"
 displayName = "Auto Settings Adjuster"
 authors = "DilutedReality"
 displayURL = "https://github.com/DilutedReality/Auto-Settings-Adjuster"
 displayTest = "IGNORE_ALL_VERSION"
 description = '''
 Reads your PC and sets every video setting to match, then checks your frame rate in game and changes one setting at a time until the game runs smoothly. Works on its own, and also tunes the costly settings of many popular mods when they are installed (none of them is needed). Client only, not needed on servers.
-- Auto: your graphics card, video memory, screen, processor and memory decide each setting. In game it lowers one setting if you drop under 90 FPS or stutter, and in the first 30 seconds raises one if you are far above. It works with VSync and FPS caps, and changes things only while you are in a menu or standing still.
+- Auto: your graphics card, video memory, screen, processor and memory decide each setting. In game it lowers one setting if you drop under about 100 FPS (90 with a buffer) or stutter, and in the first 30 seconds raises settings one at a time if you are far above. It works with VSync and FPS caps, and changes things only while you are in a menu or standing still.
 - Never so low that the world looks broken: no missing entities or spell particles, and no far terrain clipping into nearby chunks.
 - Presets in Pause > Presets: Auto, Viking (for built-in graphics), Low, Medium, High and Ultra.
-- Change a setting yourself and Auto leaves it alone. It gets a gold border in Video Settings, and Pause > Presets lets you hand it back to Auto.
-- With Iris, Auto starts on the lightest shader pack you have installed and moves to a heavier one only if your PC has room.
+- Change one of the game's video settings yourself and Auto leaves it alone. It gets a gold border in Video Settings, and Pause > Presets lets you hand it back to Auto. A value set in another mod's menu becomes that mod's top level.
+- With Iris, Auto starts with shaders off. When you turn them on, it moves between MakeUp - Ultra Fast, Complementary Reimagined and Complementary Unbound (when installed), from the lightest up, only if your PC has room. A pack you pick yourself is kept.
+- If Minecraft has far too little or too much memory, a message at start says what to set in your launcher.
 '''
 
 [[mixins]]

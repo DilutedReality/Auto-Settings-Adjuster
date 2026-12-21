@@ -60,8 +60,8 @@ public class PresetScreen extends Screen {
           FpsTuner.restart();
           shownTitle = "Auto - tuned setting by setting for this PC";
           shownLines = withLiveShaders(detection.tuned().summary());
-          report(problems, "Auto tuning applied. In-game it checks your FPS and lowers one setting at a time if you drop under "
-              + FpsTuner.TARGET_FPS + " FPS or stutter, only while you're in a menu or standing still."
+          report(problems, "Auto tuning applied. In-game it checks your FPS and lowers one setting at a time if you drop under about "
+              + Math.round(FpsTuner.TARGET_FPS * FpsTuner.HEADROOM * 0.95) + " FPS (" + FpsTuner.TARGET_FPS + " with a buffer) or stutter, only while you're in a menu or standing still."
               + " It stops by itself after 10 minutes of play. Change a video setting yourself and Auto leaves that one alone"
               + " (gold border in Video Settings) and keeps tuning the rest."
               + " Shaders are yours: toggle them any time (K). While they are on, Auto starts on the lightest shader pack and moves up only if your PC has room."
