@@ -107,7 +107,7 @@ Each kind of setting has four levels: light, reduced, high and full. Full is the
 Minecraft 1.21.1 on NeoForge 21.1.265: with no other mods; with Embeddium 1.0.15 and Embeddium Extra; with Sodium 0.8.15, Reese's Sodium Options, Iris 1.8.14 Beta 1, Physics Mod, Simple Clouds, Better Clouds, Particle Rain, Weather2, Subtle Effects, 3D Skin Layers and Sodium Dynamic Lights; with Sodium 0.8.15, Sodium Extra 0.9.7, Dynamic Surroundings 0.4.9, Particular 1.6.3, Falling Leaves 2.6.0 and Entity Texture Features 7.2.10; and in a modpack with 214 mods, among them Sodium 0.8.13, Iris, Distant Horizons, Create and Create: Atmospherics. Its settings for other mods were also checked outside the game on copies of the real config files of two modpacks: every supported mod at once, none, and 300 random mixes of mods, each through every preset.
 
 ## Credits
-Made for the Gears & Grimoires modpack and shared so everyone can use it. MIT licence.
+Made for the Brass & Arcana modpack and shared so everyone can use it. MIT licence.
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
 
