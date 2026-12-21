@@ -1,0 +1,96 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    // Output: build/libs/auto-settings-adjuster-1.21.1-<version>.jar
+    archivesName = "auto-settings-adjuster-${minecraft_version}"
+}
+
+// Minecraft 1.21.1 runs on Java 21
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    // Sodium, from its makers' own Maven (only Sodium is taken from there)
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'CaffeineMC'
+                url = 'https://maven.caffeinemc.net/releases'
+            }
+        }
+        filter {
+            includeGroup 'net.caffeinemc'
+        }
+    }
+}
+
+neoForge {
+    // Minecraft 1.21.1 with Mojang's names, plus NeoForge and the libraries it ships
+    // (Mixin, ASM, SLF4J)
+    version = project.neo_version
+
+    // The two test programs in src/test/java use the mod's classes, so they need Minecraft too
+    addModdingDependenciesTo(sourceSets.test)
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+dependencies {
+    // Sodium 0.8.12, only for LockIndicator and the gold-border mixins (they run only when Sodium is installed).
+    // Compile-only: it is NOT packed into your jar.
+    compileOnly 'net.caffeinemc:sodium-neoforge-mod:0.8.12+mc1.21.1'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    manifest {
+        attributes(
+            'Implementation-Title': mod_id,
+            'Implementation-Version': mod_version
+        )
+    }
+}
+
+// src/test/java holds two plain programs, not JUnit tests: the build compiles them,
+// and the two tasks below run them
+tasks.named('test') {
+    enabled = false
+}
+tasks.named('check') {
+    dependsOn 'testClasses'
+}
+
+// Both programs run in build/test-programs, so the log files Minecraft's logger writes stay out of the repository
+def programsDir = layout.buildDirectory.dir('test-programs').get().asFile
+
+// gradlew autoMatrix
+tasks.register('autoMatrix', JavaExec) {
+    group = 'verification'
+    description = 'Prints the settings Auto picks for 41 different PCs.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'AutoMatrix'
+    workingDir = programsDir
+    doFirst { programsDir.mkdirs() }
+}
+
+// gradlew supportTest --args="<work folder> <config folder> [more config folders]" (full paths)
+tasks.register('supportTest', JavaExec) {
+    group = 'verification'
+    description = "Runs Auto's settings for other mods on copies of real config files."
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'gg.autosettings.SupportTest'
+    workingDir = programsDir
+    doFirst { programsDir.mkdirs() }
+}

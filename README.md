@@ -107,6 +107,8 @@ Minecraft 1.21.1 on NeoForge 21.1.265: with no other mods; with Embeddium 1.0.15
 ## Credits
 Made for the Gears & Grimoires modpack and shared so everyone can use it. MIT licence.
 
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+
 ## Pictures
 The preset screen (Pause > ⚙ Presets): what the current preset sets, which installed mods it tunes, and what Auto found on this PC.
 
@@ -139,4 +141,15 @@ Add an entry to `Support.ALL`: the mod id, the kind of setting it is (`Feature`)
 - `AutoMatrix` prints the settings Auto picks for 41 different PCs.
 
 ## Building
-There is no Gradle build in this repository yet. The jar is compiled with `javac --release 21` against Minecraft 1.21.1 with Mojang's names and NeoForge 21.1 (the classes of a NeoForge development setup), the libraries NeoForge ships (Mixin, ASM, SLF4J) and Sodium 0.8. Sodium is needed only to compile `LockIndicator`, the gold border in Sodium's video settings, which runs only when Sodium is installed. Iris is looked up by name while the game runs, and every other mod only through its config files. The classes and `src/main/resources` are then packed into a jar whose manifest has `Implementation-Title: auto_settings_adjuster` and the version from `neoforge.mods.toml`.
+The repository uses NeoForge's ModDevGradle (based on the official 1.21.1 MDK). You need Java 21.
+
+1. Run `gradlew build` (`./gradlew build` on Linux or macOS). The first build downloads Gradle, NeoForge 21.1.265 and Minecraft 1.21.1.
+2. The jar is written to `build/libs/auto-settings-adjuster-1.21.1-<version>.jar`. Its manifest has `Implementation-Title: auto_settings_adjuster` and the version.
+
+The mod compiles against Minecraft 1.21.1 with Mojang's names, NeoForge and the libraries NeoForge ships (Mixin, ASM, SLF4J). The only other mod it compiles against is Sodium 0.8.12 (`net.caffeinemc:sodium-neoforge-mod:0.8.12+mc1.21.1`), which Gradle downloads from Sodium's own Maven (maven.caffeinemc.net). Sodium is needed only to compile `LockIndicator` and the gold-border mixins, which run only when Sodium is installed, and it is not packed into the mod. Iris is looked up by name while the game runs, and every other mod only through its config files. When you change the version, change it in both `gradle.properties` (`mod_version`) and `neoforge.mods.toml`.
+
+The build also compiles the two test programs in `src/test/java`. To run them:
+- `gradlew autoMatrix`
+- `gradlew supportTest --args="<work folder> <config folder>"`, with full paths. You can give more than one config folder. Put single quotes round a folder whose name has spaces: `--args="'C:/test work' 'C:/my pack/config'"`.
+
+Both run in `build/test-programs`, where the game's logger writes its log files.

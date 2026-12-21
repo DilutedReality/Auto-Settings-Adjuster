@@ -5,3 +5,4 @@ run/
 .idea/
 *.class
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
