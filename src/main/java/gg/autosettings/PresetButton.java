@@ -10,7 +10,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
-/** "⚙ Presets" in the top left corner of the pause menu (next to the Gears & Grimoires Guide button when that mod is installed). */
+/** "⚙ Presets" in the top left corner of the pause menu (next to the Brass & Arcana Guide button when that mod is installed). */
 @EventBusSubscriber(modid = AutoSettings.MOD_ID, value = Dist.CLIENT)
 public final class PresetButton {
   private PresetButton() {}
