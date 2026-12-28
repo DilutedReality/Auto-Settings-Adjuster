@@ -19,6 +19,7 @@ public final class GfxSettings {
   // config files (apply after restart)
   public int dhRadius = 64, dhThreads = 2;
   public String dhVertical = "MEDIUM", dhHorizontal = "LOW";
+  public int dhTurboThreads = -1;        // Turbo for Distant Horizons: -1 = follows dhThreads, else the player's own number
   // Distant Horizons extras that cost drawing time: 2 = all on (the pack's look), 1 = no ambient shading on far
   // terrain, 0 = also no edge smoothing, opaque far water and a one-pass fade into the real terrain (Viking only)
   public int dhExtras = 2;
@@ -56,7 +57,7 @@ public final class GfxSettings {
     m.put("biomeBlend", "" + biomeBlend); m.put("graphics", graphics); m.put("particles", particles);
     m.put("clouds", clouds); m.put("entityDistance", "" + entityDistance); m.put("shaders", "" + shaders); m.put("shaderPack", shaderPack);
     m.put("dhRadius", "" + dhRadius); m.put("dhThreads", "" + dhThreads); m.put("dhVertical", dhVertical);
-    m.put("dhHorizontal", dhHorizontal); m.put("dhExtras", "" + dhExtras); m.put("weatherParticles", "" + weatherParticles);
+    m.put("dhHorizontal", dhHorizontal); m.put("dhTurboThreads", "" + dhTurboThreads); m.put("dhExtras", "" + dhExtras); m.put("weatherParticles", "" + weatherParticles);
     m.put("soundPhysics", "" + soundPhysics); m.put("soundRays", "" + soundRays);
     m.put("soundBounces", "" + soundBounces); m.put("soundOcclusionRays", "" + soundOcclusionRays);
     m.put("sodiumDetail", sodiumDetail); m.put("waveQuality", "" + waveQuality); m.put("skyExtras", "" + skyExtras); m.put("foliageSway", "" + foliageSway);
@@ -82,6 +83,7 @@ public final class GfxSettings {
       if (m.containsKey("dhThreads")) dhThreads = Integer.parseInt(m.get("dhThreads"));
       if (m.containsKey("dhVertical")) dhVertical = m.get("dhVertical");
       if (m.containsKey("dhHorizontal")) dhHorizontal = m.get("dhHorizontal");
+      if (m.containsKey("dhTurboThreads")) dhTurboThreads = Integer.parseInt(m.get("dhTurboThreads"));
       if (m.containsKey("weatherParticles")) weatherParticles = Double.parseDouble(m.get("weatherParticles"));
       if (m.containsKey("dhExtras")) dhExtras = Integer.parseInt(m.get("dhExtras"));
       if (m.containsKey("soundPhysics")) soundPhysics = Boolean.parseBoolean(m.get("soundPhysics"));
@@ -115,6 +117,16 @@ public final class GfxSettings {
     l.add("Entity distance " + Math.round(entityDistance * 100) + "%, biome blend " + biomeBlend + sh);
     l.addAll(Support.summary(this));
     return l;
+  }
+
+  /** The lines of {@link #summary()} with the shaders as they are in the game right now; pack: its name, or null. */
+  static List<String> withShaders(List<String> lines, boolean on, String pack) {
+    String now = !on ? "off" : pack == null || pack.isEmpty() ? "on" : "on (" + pack.replace(".zip", "")
+        .replace("ComplementaryUnbound", "Complementary Unbound").replace("ComplementaryReimagined", "Complementary Reimagined") + ")";
+    List<String> out = new ArrayList<>(lines);
+    out.replaceAll(line -> now.equals("on") ? line.replace(", shaders off", ", shaders on")
+        : line.replaceFirst(", shaders (on|off).*$", ", shaders " + java.util.regex.Matcher.quoteReplacement(now)));
+    return out;
   }
 
   // ---------------------------------------------------------------- step helpers used by the FPS tuner

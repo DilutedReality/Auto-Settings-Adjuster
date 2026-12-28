@@ -42,6 +42,26 @@ public final class Mods {
     }
   }
 
+  /** Test hook: the stamp below, when the game's mod list is not there. */
+  public static String overrideStamp = "tests";
+  private static String stamp;
+
+  /**
+   * A short number for the installed mods and their versions. It changes with every modpack update, which is how Auto
+   * tells the pack's new files from settings the player changed.
+   */
+  public static String stamp() {
+    if (override != null) return overrideStamp;
+    if (stamp != null) return stamp;
+    try {
+      java.util.TreeSet<String> all = new java.util.TreeSet<>();
+      net.neoforged.fml.ModList.get().getMods().forEach(m -> all.add(m.getModId() + " " + m.getVersion()));
+      return stamp = Long.toHexString(all.size() * 0x100000000L + (String.join("\n", all).hashCode() & 0xffffffffL));
+    } catch (Throwable t) {
+      return "?";
+    }
+  }
+
   /** The renderer: Sodium or Embeddium (the two cannot be installed together). */
   public static boolean sodium() { return has("sodium"); }
   public static boolean embeddium() { return has("embeddium") && !has("sodium"); }

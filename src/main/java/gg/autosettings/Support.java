@@ -99,8 +99,11 @@ public final class Support {
   /** How the value to write is found. */
   public sealed interface Want permits Fixed, Steps, Share, Capped {}
 
-  /** Written as it is: a value Auto picks for the PC itself (a distance, a thread count). */
-  public record Fixed(Object value) implements Want {}
+  /**
+   * Written as it is: a value Auto picks for the PC itself (a distance, a thread count). key: its name in GfxSettings,
+   * under which a value the player set in the mod's own menu is kept (see {@link #playerChanges}).
+   */
+  public record Fixed(Object value, String key) implements Want {}
 
   /**
    * One value per level (light, reduced, high, full). With cap (Auto's own table) the last value is the mod's usual
@@ -122,7 +125,7 @@ public final class Support {
 
   static int clampLevel(int l) { return Math.max(0, Math.min(3, l)); }
 
-  static Setting fixed(String path, Object v) { return new Setting(path, new Fixed(v)); }
+  static Setting fixed(String path, Object v, String key) { return new Setting(path, new Fixed(v, key)); }
 
   static Setting st(String path, int level, Object v0, Object v1, Object v2, Object v3) {
     return new Setting(path, new Steps(clampLevel(level), new Object[]{v0, v1, v2, v3}, true));
@@ -195,10 +198,10 @@ public final class Support {
 
       // ---------------- far terrain. Its distance, detail and threads are picked for the PC (like render distance).
       e("distanthorizons", "Distant Horizons", Feature.FAR_TERRAIN, "DistantHorizons.toml", s -> { int l = Feature.FAR_TERRAIN.level(s); return List.of(
-          fixed(p("client.advanced.graphics.quality.lodChunkRenderDistanceRadius"), s.dhRadius),
-          fixed(p("client.advanced.graphics.quality.verticalQuality"), s.dhVertical),
-          fixed(p("client.advanced.graphics.quality.horizontalQuality"), s.dhHorizontal),
-          fixed(p("common.multiThreading.numberOfThreads"), s.dhThreads),
+          fixed(p("client.advanced.graphics.quality.lodChunkRenderDistanceRadius"), s.dhRadius, "dhRadius"),
+          fixed(p("client.advanced.graphics.quality.verticalQuality"), s.dhVertical, "dhVertical"),
+          fixed(p("client.advanced.graphics.quality.horizontalQuality"), s.dhHorizontal, "dhHorizontal"),
+          fixed(p("common.multiThreading.numberOfThreads"), s.dhThreads, "dhThreads"),
           on(p("client.advanced.graphics.enableSsao"), l, 3),
           on(p("client.advanced.graphics.enableAntiAliasing"), l, 1),
           st(p("client.advanced.graphics.quality.transparency"), l, "DISABLED", "COMPLETE", "COMPLETE", "COMPLETE"),
@@ -207,7 +210,7 @@ public final class Support {
           st(p("client.advanced.graphics.quality.maxHorizontalResolution"), l, "TWO_BLOCKS", "BLOCK", "BLOCK", "BLOCK"),
           on(p("client.advanced.graphics.texture.enableTexturedLods"), l, 1)); }),
       e("dhturbo", "Turbo for Distant Horizons", Feature.FAR_TERRAIN, "dhturbo-common.toml", s -> List.of(
-          fixed("threads|?threads", s.dhThreads >= 4 ? 0 : s.dhThreads))), // 0 = its own choice
+          fixed("threads|?threads", s.dhTurboThreads >= 0 ? s.dhTurboThreads : s.dhThreads >= 4 ? 0 : s.dhThreads, "dhTurboThreads"))), // 0 = its own choice
 
       // ---------------- clouds: every mod that draws clouds follows the game's cloud setting
       e("distanthorizons", "Distant Horizons", Feature.CLOUDS, "DistantHorizons.toml", whenOn(DH_CLOUDS), s -> { int l = Feature.CLOUDS.level(s); return List.of(
@@ -486,8 +489,75 @@ public final class Support {
     return apply(s, configDir, problems, null);
   }
 
+  /**
+   * The same at the start of the game, before the mods read their files. From here on the mods know only the values
+   * written now, so what Auto wrote in earlier sessions is forgotten: such a value can only come from the player.
+   */
+  public static List<String> applyAtLaunch(GfxSettings s, Path configDir, List<String> problems) {
+    return apply(s, configDir, problems, null, true);
+  }
+
   /** The same for some settings only (entry, setting path); null = all of them, and the report is rewritten. */
   public static List<String> apply(GfxSettings s, Path configDir, List<String> problems, BiPredicate<Entry, String> only) {
+    return apply(s, configDir, problems, only, false);
+  }
+
+  /**
+   * Values Auto picks for the PC (Distant Horizons' distance, detail and threads) that hold something Auto did not
+   * write: the player set them in the mod's own menu. GfxSettings name -> the player's value.
+   * Only for a config folder Auto wrote to before in this game: in a fresh one from a modpack every value differs.
+   * A file that is not the one Auto wrote to any more is left out (see {@link #fileStamps}).
+   */
+  static Map<String, String> playerChanges(GfxSettings s, Path configDir, Map<String, String> stamps) {
+    Map<String, String> found = new LinkedHashMap<>();
+    Path base = configDir.toAbsolutePath().normalize(), dir = configDir.resolve(DIR);
+    Rules rules = Rules.load(dir);
+    Records rec = Records.load(dir);
+    for (Entry e : ALL) {
+      try {
+        if (!installed(e, rules) || !rules.inChargeOf(e)) continue;
+        List<Setting> own = e.settings().apply(s);
+        if (own.stream().noneMatch(w -> w.want() instanceof Fixed)) continue;
+        for (String file : e.file().split("\\|")) {
+          Doc doc = ConfigEdit.load(base.resolve(file), e.fmt());
+          if (doc == null || !stamp(doc).equals(stamps.get(file))) continue;
+          for (Setting w : rules.adjust(e, file, own, s)) {
+            if (!(w.want() instanceof Fixed f) || f.key() == null) continue;
+            String cur = doc.value(w.path()), at = file + " | " + w.path();
+            String[] r = rec.get(at);
+            if (cur != null && r != null && r[1] != null && !rec.wroteBefore(at, cur)) found.put(f.key(), unquote(cur));
+          }
+        }
+      } catch (Exception ex) { FpsTuner.LOG.warn("Could not look for your own values of {}: {}", e.name(), ex.toString()); }
+    }
+    return found;
+  }
+
+  /**
+   * For each file with values Auto picks for the PC: the format number the mod wrote into it. When Distant Horizons
+   * finds an older number (after an update) or no file, it writes a new one with its own defaults; those are not the
+   * player's choice, and the number tells.
+   */
+  static Map<String, String> fileStamps(Path configDir) {
+    Map<String, String> out = new java.util.TreeMap<>();
+    Rules rules = Rules.load(configDir.resolve(DIR));
+    GfxSettings any = new GfxSettings();
+    for (Entry e : ALL) {
+      try {
+        if (!installed(e, rules) || e.settings().apply(any).stream().noneMatch(w -> w.want() instanceof Fixed f && f.key() != null)) continue;
+        for (String file : e.file().split("\\|")) out.put(file, stamp(ConfigEdit.load(configDir.resolve(file), e.fmt())));
+      } catch (Exception ex) { FpsTuner.LOG.debug("No format number for {}: {}", e.name(), ex.toString()); }
+    }
+    return out;
+  }
+
+  private static String stamp(Doc doc) {
+    if (doc == null) return "none";
+    String v = doc.value("_version");
+    return v == null ? "any" : unquote(v);
+  }
+
+  private static List<String> apply(GfxSettings s, Path configDir, List<String> problems, BiPredicate<Entry, String> only, boolean launch) {
     Path dir = configDir.resolve(DIR);
     Rules rules = Rules.load(dir);
     lastRules = rules;
@@ -499,7 +569,7 @@ public final class Support {
     entries.addAll(rules.custom());
     for (Entry e : entries) {
       // one mod's odd config (or a modpack's rule) never stops the others, and never the game
-      try { applyEntry(e, s, configDir, rules, rec, report, changed, problems, only); }
+      try { applyEntry(e, s, configDir, rules, rec, report, changed, problems, only, launch); }
       catch (Exception ex) { problems.add(e.name() + ": " + ex); }
     }
     rec.save(dir);
@@ -508,7 +578,7 @@ public final class Support {
   }
 
   private static void applyEntry(Entry e, GfxSettings s, Path configDir, Rules rules, Records rec, Report report,
-                                 List<String> changed, List<String> problems, BiPredicate<Entry, String> only) {
+                                 List<String> changed, List<String> problems, BiPredicate<Entry, String> only, boolean launch) {
     {
       if (!installed(e, rules)) return;
       if (!rules.inChargeOf(e)) {
@@ -546,12 +616,24 @@ public final class Support {
           report.setting(w, unquote(raw), pv, lit == null ? null : unquote(lit), comment);
           if (lit == null) continue;
           if (only != null && !only.test(e, w.path())) continue;
+          // during a session the mod may still hold what was in the file, and save it back later: not the player's doing
+          if (!launch && w.want() instanceof Fixed) rec.seen(file + " | " + w.path(), unquote(raw), unquote(lit));
           rec.written(file + " | " + w.path(), unquote(lit));
+          if (launch) rec.forgetEarlier(file + " | " + w.path());
           changes.add(ConfigEdit.set(w.path(), v));
         }
         if (ConfigEdit.apply(doc.file, e.fmt(), changes, problems)) changed.add(file);
       }
     }
+  }
+
+  /** Does Distant Horizons turn the game's own clouds off when a world opens? (no file yet: its default, yes) */
+  static boolean dhTurnsCloudsOff(Path configDir) {
+    if (!Mods.distantHorizons()) return false;
+    Path file = configDir.resolve("DistantHorizons.toml");
+    if (!Files.exists(file)) return true;
+    Doc doc = ConfigEdit.load(file, Fmt.TOML);
+    return doc != null && "true".equalsIgnoreCase(doc.value(p("client.advanced.graphics.overrideVanillaGraphicsSettings")));
   }
 
   static boolean installed(Entry e, Rules rules) {
@@ -572,7 +654,9 @@ public final class Support {
     // changed without Auto: a modpack update, or the player in the mod's menu. A value Auto wrote earlier is not
     // such a change (a mod saved back what it read before Auto's last write): Auto writes the right value again.
     if (r[1] != null && !same(r[1], cur) && cur != null && !rec.wroteBefore(key, cur)) {
-      rec.put(key, cur, r[1]);
+      // the mod holds this value itself, so nothing older can come back from it: an on/off switch the player turns
+      // off and later on again is their choice both times
+      rec.accept(key, cur);
       return cur;
     }
     return r[0];
@@ -1002,12 +1086,28 @@ public final class Support {
       dirty = true;
     }
 
+    /** A new own value (of the pack, or set by the player), with nothing Auto wrote before it left to remember. */
+    void accept(String key, String cur) { put(key, cur, cur, null); }
+
+    /** The value in the file just before Auto writes another one over it. */
+    void seen(String key, String cur, String w) {
+      if (cur == null || same(cur, w) || wroteBefore(key, cur)) return;
+      String[] r = map.get(key);
+      if (r == null) r = new String[3];
+      put(key, r[0], r[1], r[2] == null ? cur : cur + " ; " + r[2]);
+    }
+
+    void forgetEarlier(String key) {
+      String[] r = map.get(key);
+      if (r != null && r[2] != null) put(key, r[0], r[1], null);
+    }
+
     void written(String key, String w) {
       String[] r = map.get(key);
       if (r == null) { put(key, null, w, null); return; }
       if (r[1] == null || same(r[1], w)) { put(key, r[0], w, r[2]); return; }
-      // keep the last few values Auto wrote: a mod that read its config before Auto changed it can save that older
-      // value back later (Sodium when its menu is used), and that must not count as the pack changing the setting
+      // keep the last few values Auto wrote (or wrote over): a mod that read its config before Auto changed it can save
+      // that older value back later (Sodium when its menu is used), and that must not count as the pack changing the setting
       List<String> e = new ArrayList<>();
       e.add(r[1]);
       if (r[2] != null) for (String v : r[2].split(" ; ")) if (!same(v, r[1]) && !same(v, w) && e.size() < 4) e.add(v);

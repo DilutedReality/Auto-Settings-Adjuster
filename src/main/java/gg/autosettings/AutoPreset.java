@@ -36,7 +36,14 @@ public final class AutoPreset {
       } else if (!"Custom".equals(PerformancePresets.mode())) {
         // older versions could tune below the floors (entities and spell particles gone, broken Distant Horizons):
         // lift the saved settings once. Custom is the player's own choice and is left alone.
-        PerformancePresets.lockManualChanges(); // anything the player changed after Auto stays theirs
+        if (PerformancePresets.needsRestore()) { // Minecraft's defaults or a modpack's, not something the player chose
+          List<String> problems = PerformancePresets.restoreAfterReset();
+          FpsTuner.LOG.info("First start since the mods or the settings files changed: your saved video settings are in{}", problems.isEmpty() ? "" : ": " + problems);
+        } else {
+          PerformancePresets.lockManualChanges(); // anything the player changed after Auto stays theirs
+        }
+        List<String> clouds = PerformancePresets.undoFalseCloudLock();
+        if (!clouds.isEmpty()) FpsTuner.LOG.warn("Clouds back to Auto: {}", clouds);
         GfxSettings saved = PerformancePresets.loadSettings(), lifted = saved.copy().applyFloors();
         PerformancePresets.respectLocks(lifted);
         if (!lifted.toMap().equals(saved.toMap())) {
@@ -44,15 +51,27 @@ public final class AutoPreset {
           PerformancePresets.save(PerformancePresets.mode(), lifted);
           FpsTuner.LOG.info("Raised graphics settings that were below Auto's minimum{}", problems.isEmpty() ? "" : ": " + problems);
         }
+        PerformancePresets.refillNewFiles();
       }
       String ram = ramAdvice(d);
       if (ram != null) {
-        SystemToast.add(mc.getToasts(), SystemToast.SystemToastId.LOW_DISK_SPACE,
-            Component.literal(d.gameRamGb() > 16.5 ? "Minecraft has too much memory" : "Minecraft is short on memory"), Component.literal(ram));
+        // in several lines: on one line this text is wider than the screen
+        mc.getToasts().addToast(SystemToast.multiline(mc, SystemToast.SystemToastId.LOW_DISK_SPACE,
+            Component.literal(d.gameRamGb() > 16.5 ? "Minecraft has too much memory" : "Minecraft is short on memory"), Component.literal(ram)));
       }
     } catch (Throwable t) {
       FpsTuner.LOG.error("Auto tune failed", t);
     }
+  }
+
+  /** The game closes: what the player changed until now is theirs, whatever happens to the files before the next start. */
+  @SubscribeEvent
+  public static void onShutdown(net.neoforged.neoforge.event.GameShuttingDownEvent event) {
+    try {
+      if (!done || PerformancePresets.needsRestore() || "Custom".equals(PerformancePresets.mode())) return;
+      PerformancePresets.lockManualChanges();
+      PerformancePresets.lockModChanges();
+    } catch (Throwable t) { FpsTuner.LOG.debug("Last look at the video settings: {}", t.toString()); }
   }
 
   /** Advice text if the game has little memory for its number of mods while the PC has plenty to spare, else null. */

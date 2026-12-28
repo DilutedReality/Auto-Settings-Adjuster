@@ -48,7 +48,7 @@ public class PresetScreen extends Screen {
       String mode = PerformancePresets.mode();
       shownTitle = "Your current settings: " + mode;
       shownLines = PerformancePresets.hasChosen() && !"Custom".equals(mode)
-          ? PerformancePresets.loadSettings().summary() : List.of("Your own settings - Auto changes nothing.");
+          ? withLiveShaders(PerformancePresets.loadSettings().summary()) : List.of("Your own settings - Auto changes nothing.");
     }
 
     PerformancePresets.Preset[] ps = PerformancePresets.Preset.values();
@@ -59,13 +59,14 @@ public class PresetScreen extends Screen {
           List<String> problems = PerformancePresets.applySmart(detection, true);
           FpsTuner.restart();
           shownTitle = "Auto - tuned setting by setting for this PC";
-          shownLines = withLiveShaders(detection.tuned().summary());
+          shownLines = withLiveShaders(PerformancePresets.loadSettings().summary()); // with what the player set and keeps
           report(problems, "Auto tuning applied. In-game it checks your FPS and lowers one setting at a time if you drop under about "
               + Math.round(FpsTuner.TARGET_FPS * FpsTuner.HEADROOM * 0.95) + " FPS (" + FpsTuner.TARGET_FPS + " with a buffer) or stutter, only while you're in a menu or standing still."
               + " It stops by itself after 10 minutes of play. Change a video setting yourself and Auto leaves that one alone"
               + " (gold border in Video Settings) and keeps tuning the rest."
               + " Shaders are yours: toggle them any time (K). While they are on, Auto starts on the lightest shader pack and moves up only if your PC has room."
               + " Pick a pack yourself in the shader menu and Auto never switches it or turns shaders off, until you unlock it here.");
+          rebuildWidgets();
           } catch (Throwable t) { failed(t); }
         })
         .bounds(panelX + 10, panelY + 34, bw, 20)
@@ -77,9 +78,10 @@ public class PresetScreen extends Screen {
             try {
             List<String> problems = PerformancePresets.applyPreset(p);
             shownTitle = p.label + " - " + p.description;
-            shownLines = p.summary();
+            shownLines = withLiveShaders(PerformancePresets.loadSettings().summary());
             report(problems, p.label + " applied (automatic FPS check off)."
                 + (p == PerformancePresets.Preset.VIKING ? " On integrated graphics a smaller fullscreen resolution (Video Settings) gains the most on top of this." : ""));
+            rebuildWidgets();
             } catch (Throwable t) { failed(t); }
           })
           .bounds(panelX + 10 + (i + 1) * (bw + 6), panelY + 34, bw, 20)
@@ -104,11 +106,9 @@ public class PresetScreen extends Screen {
         int col = i % perRow, row = i / perRow;
         int bx = panelX + 10 + col * (lw + 4), by = top + row * 22;
         if (i < locks.size()) {
-          String key = locks.get(i), name = PerformancePresets.LOCKABLE.get(key);
+          String key = locks.get(i), name = PerformancePresets.lockName(key);
           LockButton lb = new LockButton(bx, by, lw, 20, Component.literal(name), b -> {
-                PerformancePresets.unlock(key);
-                status = name + " is Auto's again - it may adjust it while it tunes.";
-                statusColor = C_GOOD; scroll = 0;
+                handedBack(PerformancePresets.unlock(key), name + " is Auto's again" + (PerformancePresets.isAuto() ? " - it may adjust it while it tunes." : "."));
                 rebuildWidgets();
               }, false);
           lb.setTooltip(Tooltip.create(Component.literal("You set " + name.toLowerCase() + " yourself, so Auto leaves it alone. Click to let Auto adjust it again.")));
@@ -126,10 +126,10 @@ public class PresetScreen extends Screen {
           addRenderableWidget(lb);
         } else {
           LockButton all = new LockButton(bx, by, lw, 20, Component.literal("Unlock all"), b -> {
-                PerformancePresets.unlockAll();
+                List<String> problems = PerformancePresets.unlockAll();
                 if (ShaderPicker.playerPack()) ShaderPicker.unlockPack();
-                status = "Every setting is Auto's again.";
-                statusColor = C_GOOD; scroll = 0;
+                handedBack(problems, PerformancePresets.lockedKeys().isEmpty() ? "Every setting is Auto's again."
+                    : "These settings are Auto's again. What you changed just now stays yours.");
                 rebuildWidgets();
               }, true);
           all.setTooltip(Tooltip.create(Component.literal("Let Auto adjust every setting again")));
@@ -140,18 +140,21 @@ public class PresetScreen extends Screen {
   }
 
   /**
-   * Auto's tune never switches shaders on (they are the player's, K), so its own list says "Shaders off" even while
-   * the player's shaders stay on. Show the state the game is really in.
+   * Shaders are the player's (K), so the saved list can say "shaders off" while they are on, and the other way round.
+   * Show the state the game is really in.
    */
   private static List<String> withLiveShaders(List<String> lines) {
-    if (!Boolean.TRUE.equals(PerformancePresets.irisShadersOn())) return lines;
-    String pack = PerformancePresets.irisPackName();
-    String shown = pack == null || pack.isEmpty() ? "" : " (" + pack.replace(".zip", "")
-        .replace("ComplementaryUnbound", "Complementary Unbound").replace("ComplementaryReimagined", "Complementary Reimagined") + ")";
-    List<String> out = new ArrayList<>(lines);
-    for (int i = 0; i < out.size(); i++)
-      if (out.get(i).startsWith("Shaders off")) out.set(i, "Shaders ON" + shown + out.get(i).substring("Shaders off".length()));
-    return out;
+    Boolean live = PerformancePresets.irisShadersOn();
+    return live == null ? lines : GfxSettings.withShaders(lines, live, PerformancePresets.irisPackName());
+  }
+
+  /** The player gave settings back: they have the value of the current mode again. */
+  private void handedBack(List<String> problems, String okText) {
+    if (!"Custom".equals(PerformancePresets.mode())) {
+      shownTitle = "Your current settings: " + PerformancePresets.mode();
+      shownLines = withLiveShaders(PerformancePresets.loadSettings().summary());
+    }
+    report(problems, okText);
   }
 
   /** Something went wrong applying: say so here instead of closing the game. */

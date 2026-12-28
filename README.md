@@ -20,6 +20,9 @@ Works on its own, with or without other mods. When popular mods such as Sodium, 
 - **Limits outside the game.** A limit set outside the game, such as a laptop's battery saver or a driver frame limit, holds the frame rate at a round number. Auto recognises it and leaves your settings alone instead of making the game plainer for nothing.
 - **Video settings you change are left alone.** Change render distance, simulation distance, graphics, particles, clouds, entity distance or biome blend yourself, or pick a shader pack, and Auto stops touching it. It gets a gold border in Video Settings (the game's own screen, Sodium's and Reese's Sodium Options'), and Pause > ⚙ Presets can hand it back to Auto.
 - **Other mods' settings.** A value you set in another mod's own menu counts as that mod's highest level from the next start: Auto keeps it on the top level and works out the lower levels from it. To keep one setting exactly as you set it on every level, add a `skip:` line to `config/auto_settings_adjuster/rules.txt`.
+- **Far terrain.** Distant Horizons' distance, detail and threads (and the threads of Turbo for Distant Horizons) are picked for your PC, like the render distance. Set one yourself in that mod's menu and Auto leaves it alone from then on. It is listed in Pause > ⚙ Presets, where you can hand it back. Choosing Viking, Low, Medium, High or Ultra sets it again; Auto keeps yours.
+- **Clouds, with Distant Horizons.** Distant Horizons turns the game's own clouds off by itself, as they would be drawn over its far terrain. Auto leaves that alone and sets the clouds of Distant Horizons and other mods instead.
+- **After a modpack update.** An update can replace the game's `options.txt`, Distant Horizons' settings and Iris' settings with Minecraft's defaults or the pack's own. Auto then puts back the video settings it looks after, the ones you set yourself, and your shader pack.
 
 ## Never so low that it looks broken
 - Mobs never vanish close to you, far terrain never cuts into nearby chunks, and effects never turn into blocks. Only the Viking preset goes lower than that.
@@ -46,7 +49,7 @@ When one of these is installed, Auto tunes its costly settings to the same level
 - **Only settings that exist.** Auto never adds a setting a mod doesn't have, and if a setting appears twice in a file, Auto leaves it alone.
 
 ## For modpack makers
-Auto keeps three files in `config/auto_settings_adjuster/`. Ship the whole folder with your pack.
+Auto keeps its files in `config/auto_settings_adjuster/`. Ship that folder with your pack. Three of them are for you; the fourth, `this-game.txt`, is Auto's own note of what it wrote, and it does no harm in a pack.
 
 - **`what-auto-changes.txt`** lists every setting Auto changes in this game, with its value on each level, so you can see what Auto does in your pack. Auto rewrites it at every launch, so editing it does nothing.
 - **`pack-values.txt`** holds the pack's own value of each setting. Auto fills it in by itself.
@@ -57,7 +60,7 @@ Don't ship `auto_settings_adjuster.txt` and `auto_settings_adjuster-shaders.txt`
 ### The pack's own values
 Auto works these out by itself. Set each mod's config the way your pack should look on a strong PC. The first time Auto sees a setting, it takes that value as the pack's own. If you change a setting later, in the file or in the mod's menu, Auto notices at the next launch and takes the new value instead. Auto writes the other mods' settings again at every launch, so a pack update or a newly added mod counts from the next launch on.
 
-There is one case Auto can't tell apart. If your new value is one Auto itself wrote shortly before (for example an effect Auto had switched off on Low), it looks like Auto's own write. Then add a `values:` or `skip:` rule, or remove that setting's line from `pack-values.txt` so Auto reads it again.
+There is one case Auto can't tell apart. If your new value is one Auto itself wrote earlier in the same session (for example because you tried several presets), it looks like Auto's own write, and Auto changes it back at the next start. Set it once more after that start and it stays.
 
 Before you copy your config folder into the pack, choose **Ultra** in Pause > ⚙ Presets. On Ultra almost every setting holds the pack's own value again. A few are always picked per PC, such as Distant Horizons' distance and threads and Sound Physics' ray counts, and Auto sets those on each player's PC anyway.
 

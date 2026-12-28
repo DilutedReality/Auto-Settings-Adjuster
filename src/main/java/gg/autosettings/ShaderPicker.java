@@ -71,15 +71,12 @@ public final class ShaderPicker {
   static boolean busy() { return active; }
 
   /** The player picked a shader pack by hand: Auto leaves it alone until it is unlocked on the Presets page. */
-  static boolean playerPack() {
-    if (!stateRead) { stateRead = true; manual = manual || Boolean.parseBoolean(readState()[1]); }
-    return manual;
-  }
+  static boolean playerPack() { read(); return manual; }
 
   /** Presets page (the lock button, or a preset that names its own pack): the shader pack is Auto's again. */
   static void unlockPack() {
+    read();
     manual = false;
-    stateRead = true;
     writeState(null, false);
     active = false;
     pendingPack = null;
@@ -140,28 +137,37 @@ public final class ShaderPicker {
     Minecraft mc = Minecraft.getInstance();
     Boolean on = PerformancePresets.irisShadersOn();
     if (on == null) return; // no Iris
-    if (curtainsFor == null || curtainsFor != on) { PerformancePresets.rainCurtainsForShaders(on); curtainsFor = on; }
     // the player picked a pack themselves in the shader menu (in any mode): that's theirs now
     String now = PerformancePresets.irisPackName();
-    if (lastSetByUs == null) {
-      lastSetByUs = now; // first tick of this launch
-      playerPack();
+    if (lastSetByUs == null) { // first tick of this launch
+      read();
+      // Iris has no pack set, or the config folder is a modpack's with another choice in it than this game had
+      boolean replaced = PerformancePresets.needsRestore() && seenPack != null && seenOn != null && (!seenPack.equals(now) || seenOn != on);
+      if (now != null && (now.isEmpty() || replaced) && putBack(now, on)) {
+        now = PerformancePresets.irisPackName();
+        on = Boolean.TRUE.equals(PerformancePresets.irisShadersOn());
+      }
+      lastSetByUs = now;
     } else if (now != null && !now.equals(lastSetByUs) && pendingPack == null) {
       if (!manual) FpsTuner.LOG.info("Player chose shader pack {} - Auto leaves it alone until it is unlocked in Presets", now);
       manual = true;
-      stateRead = true;
       active = false;
       writeState(now, true);
       lastSetByUs = now;
+    }
+    if (curtainsFor == null || curtainsFor != on) { PerformancePresets.rainCurtainsForShaders(on); curtainsFor = on; }
+    // remember what Iris uses, in case a modpack update replaces the config folder with Iris's settings in it
+    if (now != null && !now.isEmpty() && (!now.equals(seenPack) || seenOn == null || seenOn != on)) {
+      seenPack = now;
+      seenOn = on;
+      writeState(proven, manual);
     }
     if (!PerformancePresets.isAutoFamily()) { active = false; pendingPack = null; wasOn = on; started = false; return; }
 
     if (!started) { // once per launch (and after Auto is pressed again)
       started = true;
-      String[] st = readState();
-      manual = manual || Boolean.parseBoolean(st[1]);
-      stateRead = true;
-      if (!on && !manual) pointAtStart(st[0]);
+      read();
+      if (!on && !manual) pointAtStart(proven);
       wasOn = on;
       lastSetByUs = PerformancePresets.irisPackName();
       if (on && !manual) begin(mc, "shaders are on");
@@ -179,6 +185,32 @@ public final class ShaderPicker {
         && (mc.screen instanceof PauseScreen || mc.screen instanceof AbstractContainerScreen<?> || (mc.screen == null && stillTicks >= STILL_TICKS))) {
       switchTo(mc, pendingPack, pendingWhy);
     }
+  }
+
+  /**
+   * Iris has no shader pack set although this game had one, or not the one it had: its settings file is gone or a
+   * modpack's (an update replaces the config folder). Puts back the pack and the on/off switch from the last time.
+   * Returns true if something changed.
+   */
+  private static boolean putBack(String now, boolean on) {
+    if (!PerformancePresets.hasChosen() && seenPack == null) return false; // a new game: nothing to put back
+    GfxSettings saved = PerformancePresets.loadSettings();
+    Path dir = PerformancePresets.irisPackDir();
+    String want = seenPack != null ? seenPack : proven;
+    if (want == null) want = PerformancePresets.findShaderPack(dir, saved.shaderPack);
+    if (want != null && (dir == null || !Files.exists(dir.resolve(want)))) { // a newer version of the same pack
+      List<String> packs = installed();
+      int i = isLadderPack(want) ? indexOf(packs, want) : -1;
+      want = i >= 0 ? packs.get(i) : null;
+    }
+    // before 1.0.2 nothing noted a press of K on a preset: the preset's own choice is the best guess, once
+    boolean wantOn = seenOn != null ? seenOn : PerformancePresets.hasChosen() ? saved.shaders : on;
+    if (want == null && !now.isEmpty()) return false; // the pack this game had is gone: the new one stays
+    if (want == null && wantOn && !installed().isEmpty()) want = installed().get(0); // shaders were on, with a pack nobody noted
+    if (want == null && wantOn == on) return false;
+    if (!PerformancePresets.irisSet(want, wantOn && want != null)) return false;
+    FpsTuner.LOG.info("Iris' settings were gone or a modpack's: shader pack {} is back, shaders {}", want == null ? "(none)" : want, wantOn && want != null ? "on" : "off");
+    return true;
   }
 
   /** Startup with shaders off: the pack this PC already proved it can run, else the lightest one. */
@@ -350,21 +382,33 @@ public final class ShaderPicker {
   // per-PC memory: the pack this PC settled on, and whether the player picked one themselves
   private static Path stateFile() { return FMLPaths.GAMEDIR.get().resolve(AutoSettings.MOD_ID + "-shaders.txt"); }
 
-  private static String[] readState() {
-    String pick = null, man = "false";
+  private static String proven;    // the pack this PC settled on (or the player's), null = none yet
+  private static String seenPack;  // the pack Iris had last
+  private static Boolean seenOn;   // and whether shaders were on
+
+  private static void read() {
+    if (stateRead) return;
+    stateRead = true;
     try {
       if (Files.exists(stateFile())) for (String line : Files.readAllLines(stateFile(), StandardCharsets.UTF_8)) {
-        if (line.startsWith("pack=")) pick = line.substring(5).trim();
-        if (line.startsWith("playerChose=")) man = line.substring(12).trim();
+        if (line.startsWith("pack=")) proven = blankToNull(line.substring(5));
+        if (line.startsWith("playerChose=")) manual = manual || Boolean.parseBoolean(line.substring(12).trim());
+        if (line.startsWith("lastPack=")) seenPack = blankToNull(line.substring(9));
+        if (line.startsWith("lastOn=") && !line.substring(7).isBlank()) seenOn = Boolean.parseBoolean(line.substring(7).trim());
       }
     } catch (Exception ignored) {}
-    return new String[]{pick == null || pick.isEmpty() ? null : pick, man};
   }
 
+  private static String blankToNull(String s) { return s.isBlank() ? null : s.trim(); }
+
   private static void writeState(String pack, boolean playerChose) {
+    read();
+    proven = pack;
     try {
       Files.write(stateFile(), List.of("# Auto's shader pick for this PC (delete to pick again)",
-          "pack=" + (pack == null ? "" : pack), "playerChose=" + playerChose), StandardCharsets.UTF_8);
+          "pack=" + (pack == null ? "" : pack), "playerChose=" + playerChose,
+          "# what Iris used last, in case its settings file gets lost",
+          "lastPack=" + (seenPack == null ? "" : seenPack), "lastOn=" + (seenOn == null ? "" : seenOn)), StandardCharsets.UTF_8);
     } catch (Exception ignored) {}
   }
 }

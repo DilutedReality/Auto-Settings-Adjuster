@@ -168,7 +168,13 @@ public final class PerformancePresets {
         try { autoSeconds = Long.parseLong(m.getOrDefault("autoSeconds", "0")); } catch (NumberFormatException ignored) {}
         shadersByPlayer = Boolean.parseBoolean(m.getOrDefault("shadersByPlayer", "false"));
         locked.clear();
-        for (String k : m.getOrDefault("locked", "").split(",")) if (LOCKABLE.containsKey(k.trim())) locked.add(k.trim());
+        for (String k : m.getOrDefault("locked", "").split(","))
+          if (LOCKABLE.containsKey(k.trim()) || MOD_LOCKABLE.containsKey(k.trim())) locked.add(k.trim());
+        gameId = m.getOrDefault("game", "");
+        restore = Boolean.parseBoolean(m.getOrDefault("restore", "false"));
+        falseCloudLock = Boolean.parseBoolean(m.getOrDefault("falseCloudLock", "false"));
+        cloudsLeft = Boolean.parseBoolean(m.getOrDefault("cloudsLeft", "false"));
+        try { simulationGiven = Integer.parseInt(m.getOrDefault("simulationGiven", "0")); } catch (NumberFormatException e) { simulationGiven = 0; }
       } else {
         return; // nothing chosen yet: don't cache, so hasChosen() stays false until save()
       }
@@ -210,19 +216,166 @@ public final class PerformancePresets {
       "options.graphics", "graphics", "options.particles", "particles", "options.renderClouds", "clouds",
       "options.entityDistanceScaling", "entityDistance", "options.biomeBlendRadius", "biomeBlend");
 
+  /** Values Auto picks for the PC in other mods' configs: the player's when they set them in that mod's menu. */
+  static final Map<String, String> MOD_LOCKABLE = new LinkedHashMap<>();
+  static {
+    MOD_LOCKABLE.put("dhRadius", "Far terrain distance");
+    MOD_LOCKABLE.put("dhVertical", "Far terrain detail");
+    MOD_LOCKABLE.put("dhHorizontal", "Far terrain quality");
+    MOD_LOCKABLE.put("dhThreads", "Far terrain threads");
+    MOD_LOCKABLE.put("dhTurboThreads", "DH Turbo threads");
+  }
+
+  static String lockName(String key) { return LOCKABLE.getOrDefault(key, MOD_LOCKABLE.getOrDefault(key, key)); }
+
   private static final java.util.Set<String> locked = new java.util.LinkedHashSet<>();
+  /** This game's own number, also written into the config folder: a folder without it came fresh from a modpack. */
+  private static String gameId = "";
 
   public static synchronized java.util.Set<String> lockedKeys() { loadState(); return new java.util.LinkedHashSet<>(locked); }
   public static synchronized boolean isLocked(String key) { loadState(); return locked.contains(key); }
 
-  /** The player gives a setting back to Auto. */
-  public static synchronized void unlock(String key) {
-    loadState();
-    if (locked.remove(key)) { save(mode(), loadSettings()); FpsTuner.restart(); }
+  /** The player gives a setting back to Auto: it gets the value of the current mode again. Returns problems. */
+  public static synchronized List<String> unlock(String key) {
+    lockChangesOfAMomentAgo(); // handing back one setting writes them all
+    return locked.remove(key) ? giveBack(java.util.Set.of(key)) : List.of();
   }
-  public static synchronized void unlockAll() {
+  public static synchronized List<String> unlockAll() {
+    java.util.Set<String> keys = lockedKeys(); // the ones on the page, not one that is only noticed now
+    if (keys.isEmpty()) return List.of();
+    lockChangesOfAMomentAgo();
+    locked.removeAll(keys);
+    return giveBack(keys);
+  }
+
+  /** Before the menu writes settings: what the player set in the same pause, in Video Settings or a mod's menu, is theirs first. */
+  private static void lockChangesOfAMomentAgo() {
+    lockModChanges();
+    if (hasChosen() && !restore && !"Custom".equals(mode())) lockManualChanges();
+  }
+
+  private static List<String> giveBack(java.util.Set<String> keys) {
+    GfxSettings s = loadSettings(), own = modeSettings();
+    if (own == null) { save(mode(), s); return List.of(); } // Custom: nothing of Auto's to go back to
+    Map<String, String> m = s.toMap(), o = own.toMap();
+    for (String key : keys) m.put(key, o.get(key));
+    s.fromMap(m);
+    List<String> problems = applyKeepingShaders(s, false);
+    save(mode(), s);
+    if (isAuto()) FpsTuner.restart(); // it starts from this PC's values and measures again
+    return problems;
+  }
+
+  /** What the current mode sets by itself: the preset's own values, for Auto the ones for this PC. Null in Custom. */
+  private static GfxSettings modeSettings() {
+    for (Preset p : Preset.values()) if (p.label.equals(mode())) return p.settings();
+    return isAutoFamily() ? detect().tuned().copy() : null;
+  }
+
+  /** apply, but whatever shader pack is in use stays, and so does the shader switch. */
+  private static List<String> applyKeepingShaders(GfxSettings s, boolean locksFromSaved) {
+    String pack = s.shaderPack;
+    Boolean live = irisShadersOn();
+    if (live != null) s.shaders = live;
+    s.shaderPack = "";
+    List<String> problems = apply(s, locksFromSaved);
+    s.shaderPack = pack;
+    return problems;
+  }
+
+  /**
+   * The game started without the player's options.txt (see {@link OptionsReset}): every video setting is Minecraft's
+   * default. Puts the saved ones back, those the player had set by hand too.
+   */
+  static List<String> restoreAfterReset() {
+    GfxSettings s = loadSettings();
+    List<String> problems = applyKeepingShaders(s, true);
+    restore = false;
+    save(mode(), s);
+    return problems;
+  }
+
+  /**
+   * May this game's settings files have been replaced since Auto last ran (options.txt is new, the config folder is a
+   * modpack's, or the mods changed, as with every modpack update)? What the player set was noted when the game last
+   * closed, so anything else in the files now is Minecraft's or the pack's. Kept in the state file until the saved
+   * settings are back, in case the first start after an update does not get that far.
+   */
+  static boolean needsRestore() { loadState(); return restore; }
+
+  /**
+   * Values the player set in another mod's own menu where Auto picks one for the PC: theirs from now on, like a video
+   * setting changed by hand. Returns the names of the newly locked ones.
+   */
+  static synchronized List<String> lockModChanges() {
+    List<String> names = new ArrayList<>();
+    if (!configIsOurs() || modsChanged()) return names;
+    GfxSettings s = loadSettings();
+    Map<String, String> found = Support.playerChanges(s, FMLPaths.CONFIGDIR.get(), knownStamps());
+    if (found.isEmpty()) return names;
+    s.fromMap(found);
+    for (String key : found.keySet()) if (locked.add(key)) names.add(lockName(key));
+    save(mode(), s);
+    return names;
+  }
+
+  private static boolean modsChanged() { return !Mods.stamp().equals(knownStamps().get("mods")); }
+
+  private static Path marker() { return FMLPaths.CONFIGDIR.get().resolve(Support.DIR).resolve("this-game.txt"); }
+
+  /** Did Auto write to this config folder before, in this game? Not when a modpack update has just replaced it. */
+  private static boolean configIsOurs() {
     loadState();
-    if (!locked.isEmpty()) { locked.clear(); save(mode(), loadSettings()); FpsTuner.restart(); }
+    try { return !gameId.isEmpty() && Files.exists(marker()) && Files.readString(marker(), StandardCharsets.UTF_8).lines().anyMatch(l -> l.trim().equals(gameId)); }
+    catch (Exception e) { return false; }
+  }
+
+  /** The installed mods and the format numbers of their files (see Support.fileStamps). */
+  private static Map<String, String> stampsNow() {
+    Map<String, String> out = Support.fileStamps(FMLPaths.CONFIGDIR.get());
+    out.put("mods", Mods.stamp());
+    return out;
+  }
+
+  /** The same at Auto's last write. */
+  private static Map<String, String> knownStamps() {
+    Map<String, String> out = new java.util.TreeMap<>();
+    try {
+      for (String line : Files.readAllLines(marker(), StandardCharsets.UTF_8)) {
+        int i = line.lastIndexOf('=');
+        if (i > 0 && !line.startsWith("#")) out.put(line.substring(0, i).trim(), line.substring(i + 1).trim());
+      }
+    } catch (Exception ignored) {}
+    return out;
+  }
+
+  /**
+   * A mod made its settings file anew while the game was starting (its format changed with an update, or the file was
+   * missing): Auto's values, and the player's own ones that Auto keeps, go in again.
+   */
+  static void refillNewFiles() {
+    if (!configIsOurs() || stampsNow().equals(knownStamps())) return;
+    GfxSettings s = loadSettings();
+    Boolean live = irisShadersOn();
+    if (live != null) s.shaders = live;
+    List<String> problems = new ArrayList<>(), files = Support.applyAll(s, FMLPaths.CONFIGDIR.get(), problems);
+    markConfig();
+    if (!files.isEmpty()) FpsTuner.LOG.info("A mod made its settings anew, Auto's values are in again (count from the next start): {}", String.join(", ", files));
+    if (!problems.isEmpty()) FpsTuner.LOG.warn("Other mods' settings: {}", problems);
+  }
+
+  /** Called after Auto wrote the other mods' settings. */
+  private static synchronized void markConfig() {
+    Map<String, String> stamps = stampsNow();
+    if (configIsOurs() && stamps.equals(knownStamps())) return;
+    try {
+      if (gameId.isEmpty()) gameId = Long.toHexString(new java.util.Random().nextLong() | 1L << 63);
+      StringBuilder text = new StringBuilder("# Auto Settings Adjuster notes here what it wrote to, so it can tell your own changes from a modpack update's.").append(System.lineSeparator())
+          .append(gameId).append(System.lineSeparator());
+      stamps.forEach((file, v) -> text.append(file).append('=').append(v).append(System.lineSeparator()));
+      ConfigEdit.writeAtomic(marker(), text.toString());
+      if (hasChosen()) save(mode(), loadSettings()); // keeps the number
+    } catch (Exception e) { FpsTuner.LOG.debug("No mark in the config folder: {}", e.toString()); }
   }
 
   /** Does this tuning step only change a locked setting? (then the tuner skips it) */
@@ -235,6 +388,9 @@ public final class PerformancePresets {
       case "clouds" -> "clouds";
       case "entities" -> "entityDistance";
       case "biome" -> "biomeBlend";
+      case "dh" -> "dhRadius";
+      case "dhQuality" -> "dhVertical";
+      case "dhThreads" -> "dhThreads";
       default -> null;
     };
     return key != null && isLocked(key);
@@ -247,19 +403,25 @@ public final class PerformancePresets {
   static synchronized List<String> lockManualChanges() {
     List<String> names = new ArrayList<>();
     GfxSettings saved = loadSettings(), live = saved.copy();
+    boolean noted = lookAfterCloudsAgain(saved);
     syncFromLive(live);
     Map<String, String> a = saved.toMap(), b = live.toMap();
     for (String key : LOCKABLE.keySet()) {
       boolean differs = key.equals("simulationDistance")
-          ? Math.min(saved.simulationDistance, saved.renderDistance) != live.simulationDistance
+          ? simulationGiven > 0 ? live.simulationDistance != simulationGiven
+              : live.simulationDistance != saved.simulationDistance && live.simulationDistance != simulationInGame(saved)
           : key.equals("entityDistance") ? Math.abs(saved.entityDistance - live.entityDistance) > 0.01
           : !java.util.Objects.equals(a.get(key), b.get(key));
       if (differs && locked.add(key)) names.add(LOCKABLE.get(key).toLowerCase(java.util.Locale.ROOT));
     }
-    if (!names.isEmpty() || !a.equals(b)) {
-      GfxSettings keep = saved.copy();
-      Map<String, String> km = keep.toMap();
-      for (String key : LOCKABLE.keySet()) if (locked.contains(key)) km.put(key, b.get(key));
+    GfxSettings keep = saved.copy();
+    Map<String, String> km = keep.toMap();
+    for (String key : LOCKABLE.keySet()) if (locked.contains(key)) km.put(key, b.get(key));
+    if (simulationGiven == 0) { // a state file from 1.0.1
+      simulationGiven = live.simulationDistance;
+      noted = true;
+    }
+    if (noted || !names.isEmpty() || !km.equals(a)) { // (asked once a second: only a change is written)
       keep.fromMap(km);
       save(mode(), keep);
     }
@@ -267,13 +429,18 @@ public final class PerformancePresets {
   }
 
   /** Overwrite locked settings in s with what the game has right now, so applying s leaves them as they are. */
-  static void respectLocks(GfxSettings s) {
+  static void respectLocks(GfxSettings s) { respectLocks(s, false); }
+
+  /** fromSaved: with the saved values instead (the game's own were reset). Other mods' values are always the saved ones. */
+  private static void respectLocks(GfxSettings s, boolean fromSaved) {
     java.util.Set<String> keys = lockedKeys();
     if (keys.isEmpty()) return;
     GfxSettings live = s.copy();
     syncFromLive(live);
-    Map<String, String> m = s.toMap(), l = live.toMap();
-    for (String key : keys) m.put(key, l.get(key));
+    Map<String, String> m = s.toMap(), l = live.toMap(), kept = loadSettings().toMap();
+    boolean cloudsHidden = dhTurnsCloudsOff() || cloudsLeft;
+    for (String key : keys)
+      m.put(key, fromSaved || MOD_LOCKABLE.containsKey(key) || cloudsHidden && key.equals("clouds") ? kept.get(key) : l.get(key));
     s.fromMap(m);
   }
 
@@ -288,6 +455,7 @@ public final class PerformancePresets {
   public static final String AUTO_DONE = "Auto (finished)";
   private static long autoSeconds;
   private static boolean shadersByPlayer;
+  private static boolean restore;
 
   static long autoSeconds() { loadState(); return autoSeconds; }
 
@@ -310,6 +478,11 @@ public final class PerformancePresets {
     out.add("autoSeconds=" + autoSeconds);
     out.add("shadersByPlayer=" + shadersByPlayer);
     out.add("locked=" + String.join(",", locked));
+    out.add("game=" + gameId);
+    if (restore) out.add("restore=true");
+    if (falseCloudLock) out.add("falseCloudLock=true");
+    if (cloudsLeft) out.add("cloudsLeft=true");
+    if (simulationGiven > 0) out.add("simulationGiven=" + simulationGiven);
     for (Map.Entry<String, String> e : s.toMap().entrySet()) out.add(e.getKey() + "=" + e.getValue());
     try { ConfigEdit.writeAtomic(stateFile(), String.join(System.lineSeparator(), out) + System.lineSeparator()); } catch (Exception ignored) {}
   }
@@ -331,6 +504,7 @@ public final class PerformancePresets {
    *                    and the tuner will not switch shaders (they decided). First launch passes false.
    */
   public static List<String> applySmart(Detection d, boolean keepShaders) {
+    if (keepShaders) lockChangesOfAMomentAgo();
     GfxSettings s = d.tuned().copy();
     // a shader pack the player picked by hand is locked: Auto changes neither the pack nor whether shaders are on
     Boolean live = keepShaders || ShaderPicker.playerPack() ? irisShadersOn() : null;
@@ -365,7 +539,7 @@ public final class PerformancePresets {
       s.simulationDistance = o.simulationDistance().get();
       s.graphics = o.graphicsMode().get().name();
       s.particles = o.particles().get().name();
-      s.clouds = o.cloudStatus().get().name();
+      if (!dhTurnsCloudsOff()) s.clouds = o.cloudStatus().get().name();
       s.entityDistance = o.entityDistanceScaling().get();
       s.biomeBlend = o.biomeBlendRadius().get();
     } catch (Throwable ignored) {}
@@ -373,26 +547,52 @@ public final class PerformancePresets {
     if (shaders != null) s.shaders = shaders;
   }
 
-  /** The player picked their own settings: stop Auto for good (until they press Auto again). */
-  static void switchToCustom() { save("Custom", loadSettings()); }
+  // Distant Horizons turns the game's own clouds off in every session, as they would be drawn over its far terrain (its
+  // setting overrideVanillaGraphicsSettings, on by default). It does so at the first picture of a world and does not
+  // save it, so the title screen still shows Minecraft's default. Neither value says anything about Auto or the player:
+  // the game's cloud setting is not read at all then. The clouds of other mods follow the setting of the current mode.
+  private static Boolean dhTurnsCloudsOff;
+
+  static synchronized boolean dhTurnsCloudsOff() {
+    if (dhTurnsCloudsOff == null) dhTurnsCloudsOff = Support.dhTurnsCloudsOff(FMLPaths.CONFIGDIR.get());
+    return dhTurnsCloudsOff;
+  }
+
+  /** Kept in the state file: the game's clouds were not looked after, as Distant Horizons had them. */
+  private static boolean cloudsLeft;
 
   /**
-   * Which Auto-controlled setting the player changed themselves (live game vs what Auto last set),
-   * or null if everything still matches.
+   * Distant Horizons no longer has the game's clouds (removed, or that setting is off): whatever they are at now is
+   * Minecraft's or Distant Horizons' value, so they get the saved one before anything is compared with it. True when
+   * there is something new to save.
    */
-  static String manualChange(GfxSettings s) {
-    try {
+  private static boolean lookAfterCloudsAgain(GfxSettings saved) {
+    if (dhTurnsCloudsOff() == cloudsLeft) return false;
+    cloudsLeft = !cloudsLeft;
+    if (!cloudsLeft) try {
       Options o = Minecraft.getInstance().options;
-      if (o.renderDistance().get() != s.renderDistance) return "render distance";
-      if (o.simulationDistance().get() != Math.min(s.simulationDistance, s.renderDistance)) return "simulation distance";
-      if (!o.graphicsMode().get().name().equals(s.graphics)) return "graphics";
-      if (!o.particles().get().name().equals(s.particles)) return "particles";
-      if (!o.cloudStatus().get().name().equals(s.clouds)) return "clouds";
-      if (Math.abs(o.entityDistanceScaling().get() - s.entityDistance) > 0.01) return "entity distance";
-      if (o.biomeBlendRadius().get() != s.biomeBlend) return "biome blend";
-    } catch (Throwable ignored) { return null; }
-    return null; // shaders are not on this list: players may toggle them freely (see syncPlayerShaders)
+      if (setIfDifferent(o.cloudStatus(), CloudStatus.valueOf(saved.clouds))) o.save();
+    } catch (Throwable t) { FpsTuner.LOG.debug("Clouds not set: {}", t.toString()); }
+    return true;
   }
+
+  /** The simulation distance the game last got from Auto (kept in the state file); 0 when that is not known. */
+  private static int simulationGiven;
+
+  /** Kept in the state file: the first start after an update may stop before the title screen. */
+  private static boolean falseCloudLock;
+
+  /** Up to 1.0.1 Auto took clouds that Distant Horizons had turned off for the player's choice: once, Auto has them back. */
+  static synchronized List<String> undoFalseCloudLock() {
+    if (!falseCloudLock) return List.of();
+    falseCloudLock = false;
+    if (locked.remove("clouds")) return giveBack(java.util.Set.of("clouds"));
+    save(mode(), loadSettings());
+    return List.of();
+  }
+
+  /** The player picked their own settings: stop Auto for good (until they press Auto again). */
+  static void switchToCustom() { save("Custom", loadSettings()); }
 
   /**
    * The player toggled shaders themselves: keep Auto running, remember their choice, and never let the
@@ -427,10 +627,15 @@ public final class PerformancePresets {
         if (l.trim().equals("enableShaders=true")) shaders = true;
     } catch (Exception ignored) {}
     if (hasChosen() && !"Custom".equals(mode())) {
+      if (gameId.isEmpty() && isLocked("clouds") && dhTurnsCloudsOff()) falseCloudLock = true;
+      if (OptionsReset.happened() || (!gameId.isEmpty() && (!configIsOurs() || modsChanged()))) { restore = true; save(mode(), loadSettings()); }
+      List<String> yours = lockModChanges();
+      if (!yours.isEmpty()) FpsTuner.LOG.info("Set in another mod's menu, Auto leaves it alone from now on: {}", String.join(", ", yours));
       GfxSettings s = loadSettings();
       s.shaders = shaders;
       List<String> problems = new ArrayList<>();
-      Support.applyAll(s, FMLPaths.CONFIGDIR.get(), problems);
+      Support.applyAtLaunch(s, FMLPaths.CONFIGDIR.get(), problems);
+      markConfig();
       if (!problems.isEmpty()) FpsTuner.LOG.warn("Other mods' settings at launch: {}", problems);
       return;
     }
@@ -446,6 +651,23 @@ public final class PerformancePresets {
     List<String> problems = new ArrayList<>();
     Support.apply(s, FMLPaths.CONFIGDIR.get(), problems, (e, path) -> path.equals("particles.distantRainCurtains"));
     if (!problems.isEmpty()) FpsTuner.LOG.warn("Rain curtains: {}", problems);
+  }
+
+  /** Set Iris's pack and its shader switch, save, and reload when that changes what is drawn. */
+  static boolean irisSet(String pack, boolean on) {
+    try {
+      Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+      Object conf = iris.getMethod("getIrisConfig").invoke(null);
+      boolean was = (boolean) conf.getClass().getMethod("areShadersEnabled").invoke(conf);
+      if (pack != null) {
+        conf.getClass().getMethod("setShaderPackName", String.class).invoke(conf, pack);
+        ShaderPicker.setByUs(pack);
+      }
+      conf.getClass().getMethod("setShadersEnabled", boolean.class).invoke(conf, on);
+      conf.getClass().getMethod("save").invoke(conf);
+      if (on || was) iris.getMethod("reload").invoke(null);
+      return true;
+    } catch (Throwable t) { FpsTuner.LOG.warn("Could not put the shader pack back: {}", t.toString()); return false; }
   }
 
   /** Iris's shaderpacks folder, or null without Iris. */
@@ -563,9 +785,14 @@ public final class PerformancePresets {
    * changes one thing). No forced world reload: each vanilla option refreshes just what it needs itself.
    * Returns problems (empty if all good).
    */
-  public static List<String> apply(GfxSettings s) {
+  public static List<String> apply(GfxSettings s) { return apply(s, false); }
+
+  /** Never more than the render distance, and never below Minecraft's own minimum: for that it would take its default, 12. */
+  private static int simulationInGame(GfxSettings s) { return Math.max(5, Math.min(s.simulationDistance, s.renderDistance)); }
+
+  private static List<String> apply(GfxSettings s, boolean locksFromSaved) {
     s.applyFloors(); // never so low that entities or spell particles vanish or Distant Horizons breaks
-    respectLocks(s); // ...but a setting the player locked stays exactly as they set it
+    respectLocks(s, locksFromSaved); // ...but a setting the player locked stays exactly as they set it
     List<String> problems = new ArrayList<>();
     Minecraft mc = Minecraft.getInstance();
     Path cfg = FMLPaths.CONFIGDIR.get();
@@ -574,10 +801,12 @@ public final class PerformancePresets {
       Options o = mc.options;
       boolean changed = false;
       changed |= setIfDifferent(o.renderDistance(), s.renderDistance);
-      changed |= setIfDifferent(o.simulationDistance(), Math.min(s.simulationDistance, s.renderDistance));
+      changed |= setIfDifferent(o.simulationDistance(), isLocked("simulationDistance") ? s.simulationDistance : simulationInGame(s));
+      simulationGiven = o.simulationDistance().get();
       changed |= setIfDifferent(o.graphicsMode(), GraphicsStatus.valueOf(s.graphics));
       changed |= setIfDifferent(o.particles(), ParticleStatus.valueOf(s.particles));
-      changed |= setIfDifferent(o.cloudStatus(), CloudStatus.valueOf(s.clouds));
+      cloudsLeft = dhTurnsCloudsOff();
+      if (!cloudsLeft) changed |= setIfDifferent(o.cloudStatus(), CloudStatus.valueOf(s.clouds));
       changed |= setIfDifferent(o.entityDistanceScaling(), s.entityDistance);
       changed |= setIfDifferent(o.biomeBlendRadius(), s.biomeBlend);
       if (changed) o.save();
@@ -615,6 +844,7 @@ public final class PerformancePresets {
 
     // every other installed mod Auto knows, each only when it is installed (see Support)
     Support.applyAll(s, cfg, problems);
+    markConfig();
     return problems;
   }
 

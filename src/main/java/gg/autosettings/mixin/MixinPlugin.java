@@ -16,6 +16,7 @@ public final class MixinPlugin implements IMixinConfigPlugin {
 
   @Override
   public void onLoad(String mixinPackage) {
+    gg.autosettings.OptionsReset.look();
     sodium = installed("sodium");
     rso = sodium && installed("reeses_sodium_options");
   }

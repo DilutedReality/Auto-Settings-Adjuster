@@ -5,7 +5,7 @@ issueTrackerURL = "https://github.com/DilutedReality/Auto-Settings-Adjuster/issu
 
 [[mods]]
 modId = "auto_settings_adjuster"
-version = "1.0.1"
+version = "1.0.2"
 displayName = "Auto Settings Adjuster"
 authors = "DilutedReality"
 displayURL = "https://github.com/DilutedReality/Auto-Settings-Adjuster"
@@ -15,7 +15,8 @@ Reads your PC and sets every video setting to match, then checks your frame rate
 - Auto: your graphics card, video memory, screen, processor and memory decide each setting. In game it lowers one setting if you drop under about 100 FPS (90 with a buffer) or stutter, and in the first 30 seconds raises settings one at a time if you are far above. It works with VSync and FPS caps, and changes things only while you are in a menu or standing still.
 - Never so low that the world looks broken: no missing entities or spell particles, and no far terrain clipping into nearby chunks.
 - Presets in Pause > Presets: Auto, Viking (for built-in graphics), Low, Medium, High and Ultra.
-- Change one of the game's video settings yourself and Auto leaves it alone. It gets a gold border in Video Settings, and Pause > Presets lets you hand it back to Auto. A value set in another mod's menu becomes that mod's top level.
+- Change one of the game's video settings yourself and Auto leaves it alone. It gets a gold border in Video Settings, and Pause > Presets lets you hand it back to Auto. A value set in another mod's menu becomes that mod's top level. Distant Horizons' distance, detail and threads are picked for your PC; set one yourself in its menu and it stays yours.
+- When a modpack update replaces options.txt or Iris' settings, Auto puts back the video settings it looks after, the ones you set yourself, and your shader pack.
 - With Iris, Auto starts with shaders off. When you turn them on, it moves between MakeUp - Ultra Fast, Complementary Reimagined and Complementary Unbound (when installed), from the lightest up, only if your PC has room. A pack you pick yourself is kept.
 - If Minecraft has far too little or too much memory, a message at start says what to set in your launcher.
 '''

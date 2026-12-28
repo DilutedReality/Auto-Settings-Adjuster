@@ -364,10 +364,118 @@ public class SupportTest {
     Support.applyAll(low, dir, problems);
     check(problems.size() == 2, "two bad rules lines reported, got " + problems);
     check(val(dir, "particle_core_config.toml", "maxParticlesPerSheet").equals("8192"), "bad rules ignored: Low = 8192");
+
+    // a switch turned off in the mod's menu and later on again stays as the player sets it, both times
+    String snd = "sound_physics_remastered/soundphysics.properties";
+    GfxSettings medium = PerformancePresets.Preset.MEDIUM.settings();
+    fresh(dir, Set.of("sound_physics_remastered", "distanthorizons", "dhturbo"));
+    write(dir.resolve(snd), "enabled=true\n");
+    launch(dir, medium);
+    for (int round = 0; round < 3; round++) {
+      for (String v : new String[]{"false", "true"}) {
+        write(dir.resolve(snd), "enabled=" + v + "\n");
+        launch(dir, medium);
+        check(val(dir, snd, "enabled").equals(v), "switch set to " + v + " in round " + round + " stays, got " + val(dir, snd, "enabled"));
+        launch(dir, medium);
+        check(val(dir, snd, "enabled").equals(v), "and at the next start too (" + v + ", round " + round + ")");
+      }
+    }
+    // twice in one session, with a tuning step in between
+    write(dir.resolve(snd), "enabled=false\n");
+    apply(dir, medium);
+    write(dir.resolve(snd), "enabled=true\n");
+    launch(dir, medium);
+    check(val(dir, snd, "enabled").equals("true"), "off, a tuning step, on again in one session: stays on");
+    // records written by 1.0.1 (false set by the player, an old true of Auto's behind it): right from the second change on
+    write(dir.resolve(Support.DIR).resolve("pack-values.txt"), snd + " | enabled | false | false | true\n");
+    write(dir.resolve(snd), "enabled=true\n");
+    launch(dir, medium);
+    write(dir.resolve(snd), "enabled=true\n");
+    launch(dir, medium);
+    check(val(dir, snd, "enabled").equals("true"), "a switch stuck since 1.0.1 can be turned on again");
+
+    // Distant Horizons' distance, detail and threads: a value Auto did not write is reported as the player's
+    fresh(dir, Set.of("distanthorizons", "dhturbo"));
+    String dh = "[client.advanced.graphics.quality]\nlodChunkRenderDistanceRadius = %s\nverticalQuality = \"%s\"\nhorizontalQuality = \"MEDIUM\"\n[common.multiThreading]\nnumberOfThreads = 8\n";
+    write(dir.resolve("DistantHorizons.toml"), String.format(dh, 256, "EXTREME"));
+    write(dir.resolve("dhturbo-common.toml"), "threads = 6\n");
+    check(changes(medium, dir).isEmpty(), "nothing written yet: nothing is the player's");
+    launch(dir, medium);
+    check(changes(medium, dir).isEmpty(), "Auto's own values are not the player's: " + changes(medium, dir));
+    write(dir.resolve("DistantHorizons.toml"), String.format(dh, 160, "HIGH").replace("numberOfThreads = 8", "numberOfThreads = 2"));
+    write(dir.resolve("dhturbo-common.toml"), "threads = 5\n");
+    Map<String, String> yours = changes(medium, dir);
+    check(yours.equals(Map.of("dhRadius", "160", "dhVertical", "HIGH", "dhTurboThreads", "5")), "the player's three values found, got " + yours);
+    GfxSettings kept = medium.copy();
+    kept.fromMap(yours);
+    launch(dir, kept);
+    check(val(dir, "DistantHorizons.toml", "client.advanced.graphics.quality.lodChunkRenderDistanceRadius").equals("160"), "their distance stays");
+    check(val(dir, "DistantHorizons.toml", "client.advanced.graphics.quality.verticalQuality").equals("HIGH"), "their detail stays");
+    check(val(dir, "dhturbo-common.toml", "threads").equals("5"), "their Turbo threads stay");
+    check(changes(kept, dir).isEmpty(), "and then nothing is new");
+    // a tuning step, then the mod saves back what it read at the start: not the player's doing
+    GfxSettings step = medium.copy();
+    step.dhRadius = 48;
+    apply(dir, step);
+    write(dir.resolve("DistantHorizons.toml"), String.format(dh, 160, "HIGH").replace("numberOfThreads = 8", "numberOfThreads = 2"));
+    check(!changes(step, dir).containsKey("dhRadius"), "an older value saved back by the mod is not the player's");
+    // the very first start: Auto writes while Distant Horizons already holds the pack's values, and it saves those back
+    for (boolean shipped : new boolean[]{false, true}) {
+      fresh(dir, Set.of("distanthorizons"));
+      write(dir.resolve("DistantHorizons.toml"), String.format(dh, 256, "EXTREME"));
+      if (shipped) write(dir.resolve(Support.DIR).resolve("pack-values.txt"),
+          "DistantHorizons.toml | client.advanced.graphics.quality.lodChunkRenderDistanceRadius|?lodChunkRenderDistanceRadius | ? | 192\n");
+      apply(dir, medium);
+      write(dir.resolve("DistantHorizons.toml"), String.format(dh, 256, "EXTREME"));
+      check(changes(medium, dir).isEmpty(), "the pack's values saved back at the first start are not the player's: " + changes(medium, dir));
+      launch(dir, medium);
+      check(val(dir, "DistantHorizons.toml", "client.advanced.graphics.quality.lodChunkRenderDistanceRadius").equals("64"), "Auto's 64 is written again");
+      write(dir.resolve("DistantHorizons.toml"), String.format(dh, 256, "EXTREME"));
+      check("256".equals(changes(medium, dir).get("dhRadius")), "after a start with 64, 256 is the player's");
+    }
+
+    // Distant Horizons makes its file anew (another format number, or none was there): its defaults are not the player's
+    for (String before : new String[]{"_version = 5\n", ""}) {
+      fresh(dir, Set.of("distanthorizons"));
+      if (!before.isEmpty()) write(dir.resolve("DistantHorizons.toml"), before + String.format(dh, 128, "MEDIUM"));
+      launch(dir, medium);
+      write(dir.resolve("DistantHorizons.toml"), "_version = 6\n" + String.format(dh, 256, "MEDIUM"));
+      check(changes(medium, dir).isEmpty(), "a file the mod made anew holds nothing of the player's: " + changes(medium, dir));
+      launch(dir, medium);
+      write(dir.resolve("DistantHorizons.toml"), "_version = 6\n" + String.format(dh, 256, "MEDIUM"));
+      check("256".equals(changes(medium, dir).get("dhRadius")), "from then on the same 256 is the player's");
+    }
+
+    // options.txt: one the game saved, a modpack's short one, none
+    write(dir.resolve("o1.txt"), "version:3955\nrenderDistance:8\nkey_key.attack:key.mouse.left\n");
+    write(dir.resolve("o2.txt"), "resourcePacks:[\"vanilla\"]\nincompatibleResourcePacks:[]\n");
+    check(!OptionsReset.isReset(dir.resolve("o1.txt")), "a saved options.txt is not a reset");
+    check(OptionsReset.isReset(dir.resolve("o2.txt")), "a pack's two lines are a reset");
+    check(OptionsReset.isReset(dir.resolve("o3.txt")), "no options.txt is a reset");
+
+    // memory advice, with what a PC really reports
+    double[][] ram = {{7.9, 0}, {11.8, 6}, {15.3, 8}, {15.8, 8}, {23.7, 10}, {31.7, 10}, {61.6, 10}};
+    for (double[] r : ram) check(HardwareTiers.suggestedRamGb(249, r[0]) == Math.min(8, (int) r[1]) && HardwareTiers.suggestedRamGb(300, r[0]) == (int) r[1], "memory advice for " + r[0] + " GB");
+    GfxSettings m = new GfxSettings();
+    m.fromMap(medium.toMap());
+    check(m.toMap().equals(medium.toMap()), "every setting survives saving");
+  }
+
+  /** What Auto noted about the files when it last wrote to them (this-game.txt in the real thing). */
+  static Map<String, String> stamps = Map.of();
+
+  static Map<String, String> changes(GfxSettings s, Path dir) { return Support.playerChanges(s, dir, stamps); }
+
+  static void launch(Path dir, GfxSettings s) {
+    List<String> problems = new ArrayList<>();
+    Support.applyAtLaunch(s, dir, problems);
+    stamps = Support.fileStamps(dir);
+    check(problems.isEmpty(), "launch problems: " + problems);
   }
 
   static void fresh(Path dir, Set<String> mods) throws Exception {
     deleteTree(dir);
+    stamps = Map.of();
     Files.createDirectories(dir);
     Support.reset();
     Mods.override = mods::contains;
@@ -376,6 +484,7 @@ public class SupportTest {
   static void apply(Path dir, GfxSettings s) {
     List<String> problems = new ArrayList<>();
     Support.applyAll(s, dir, problems);
+    stamps = Support.fileStamps(dir);
     check(problems.isEmpty(), "unit problems: " + problems);
   }
 

@@ -9,11 +9,12 @@ public final class HardwareTiers {
 
   /**
    * Memory to suggest for the game: what this many mods need, as far as the PC can spare it (0 = do not suggest).
-   * A big pack (250+ mods) gets 10 GB on a 24 GB PC, a light game 4 GB.
+   * A very big pack (300+ mods) gets 10 GB on a 24 GB PC, a light game 4 GB.
    */
   public static int suggestedRamGb(int mods, double systemGb) {
-    int want = mods >= 250 ? 10 : mods >= 150 ? 8 : mods >= 75 ? 6 : 4;
-    int room = systemGb >= 24 ? 10 : systemGb >= 16 ? 8 : systemGb >= 12 ? 6 : 0;
+    int want = mods >= 300 ? 10 : mods >= 150 ? 8 : mods >= 75 ? 6 : 4;
+    // a PC reports less than what is built in (a part is reserved): 15.3 to 15.8 of 16 GB, 23.7 of 24 GB
+    int room = systemGb >= 22 ? 10 : systemGb >= 14.5 ? 8 : systemGb >= 11 ? 6 : 0;
     return Math.min(want, room);
   }
 

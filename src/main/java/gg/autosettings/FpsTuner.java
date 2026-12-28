@@ -254,9 +254,13 @@ public final class FpsTuner {
   }
 
   private static void tick() {
-    // keeps watching for manual changes even after tuning finished, so next launch never overwrites them
-    if (!PerformancePresets.isAuto()) { pending = null; return; } // player picked a preset/Custom in the menu
     Minecraft mc = Minecraft.getInstance();
+    if (!PerformancePresets.isAuto()) { // Auto has finished, or the player picked a preset or Custom
+      pending = null;
+      // a setting changed by hand is theirs in every mode: noted right away, so a modpack update cannot lose it
+      if (mc.level != null && mc.screen == null && ++tick % 20 == 0 && !"Custom".equals(PerformancePresets.mode())) PerformancePresets.lockManualChanges();
+      return;
+    }
     LocalPlayer p = mc.player;
     if (mc.level == null || p == null) { stillTicks = 0; return; }
 
@@ -310,6 +314,9 @@ public final class FpsTuner {
   }
 
   private static void applyPending(Minecraft mc) {
+    // far-terrain values the player set in that mod's menu since the start are theirs too
+    java.util.List<String> yours = PerformancePresets.lockModChanges();
+    if (!yours.isEmpty()) LOG.info("Set in another mod's menu, Auto leaves it alone from now on: {}", String.join(", ", yours));
     GfxSettings s = pending;
     pending = null;
     Boolean liveShaders = PerformancePresets.irisShadersOn();
@@ -336,9 +343,9 @@ public final class FpsTuner {
     if (vikingSuggested) return;
     vikingSuggested = true;
     LOG.info("Still far below {} FPS on the lowest settings Auto uses - pointing at the Viking preset", target);
-    SystemToast.add(mc.getToasts(), SystemToast.SystemToastId.LOW_DISK_SPACE,
+    mc.getToasts().addToast(SystemToast.multiline(mc, SystemToast.SystemToastId.LOW_DISK_SPACE,
         Component.literal("Still below " + target + " FPS"),
-        Component.literal("Auto is at its lowest settings. The Viking preset goes lower: Pause > Presets"));
+        Component.literal("Auto is at its lowest settings. The Viking preset goes lower: Pause > Presets")));
   }
 
   /** Inventory, chests, machines or the pause menu: a hitch here goes unnoticed. Not the options screens. */
